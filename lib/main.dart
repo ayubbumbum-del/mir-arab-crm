@@ -2,12 +2,15 @@ import 'package:material_ui/material_ui.dart';
 
 import 'data.dart';
 import 'screens.dart';
+import 'sync.dart';
 
 final store = Store();
+final cloud = CloudSync(store);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await store.load();
+  await cloud.init();
   runApp(const MirArabApp());
 }
 
@@ -76,6 +79,7 @@ class _HomeShellState extends State<HomeShell> {
                   child: Text(store.centerName,
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
                 ),
+                trailing: const Padding(padding: EdgeInsets.only(top: 8), child: SyncIcon()),
                 destinations: [
                   for (final d in dests) NavigationRailDestination(icon: Icon(d.icon), label: Text(d.label)),
                 ],
@@ -86,7 +90,7 @@ class _HomeShellState extends State<HomeShell> {
           );
         }
         return Scaffold(
-          appBar: AppBar(title: Text(dests[index].label)),
+          appBar: AppBar(title: Text(dests[index].label), actions: const [SyncIcon()]),
           drawer: Drawer(
             child: SafeArea(
               child: ListView(children: [

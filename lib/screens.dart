@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'data.dart';
-import 'main.dart' show store;
+import 'main.dart' show store, cloud;
 
 // ===================================================== helpers
 
@@ -1227,6 +1227,8 @@ class SettingsPage extends StatelessWidget {
     return PageBody(
       title: 'Sozlamalar',
       child: ListView(padding: const EdgeInsets.all(8), children: [
+        const CloudSyncCard(),
+        const Divider(),
         ListTile(
           leading: const Icon(Icons.business),
           title: const Text("O'quv markaz nomi"),
@@ -1487,4 +1489,138 @@ class _AttendancePageState extends State<AttendancePage> {
       ]),
     );
   }
+}
+
+// ===================================================== cloud sync
+
+class CloudSyncCard extends StatelessWidget {
+  const CloudSyncCard({super.key});
+
+  Future<void> _connect(BuildContext context) async {
+    final key = TextEditingController(text: cloud.apiKey);
+    final url = TextEditingController(text: cloud.dbUrl);
+    final email = TextEditingController(text: cloud.email);
+    final pass = TextEditingController();
+    String? error;
+    bool working = false;
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => AlertDialog(
+          title: const Text('Bulutga ulash (Firebase)'),
+          content: SizedBox(
+            width: 460,
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Text("Telefon va kompyuterda bir xil ma'lumotlarni kiriting. Ikkalasi ham bitta bazaga ulanadi."),
+                const SizedBox(height: 12),
+                TextField(controller: key, decoration: const InputDecoration(labelText: 'Web API key')),
+                const SizedBox(height: 12),
+                TextField(
+                    controller: url,
+                    decoration: const InputDecoration(
+                        labelText: 'Database URL', hintText: 'https://....firebasedatabase.app')),
+                const SizedBox(height: 12),
+                TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email')),
+                const SizedBox(height: 12),
+                TextField(controller: pass, obscureText: true, decoration: const InputDecoration(labelText: 'Parol')),
+                if (error != null) ...[
+                  const SizedBox(height: 12),
+                  Text(error!, style: const TextStyle(color: Colors.red)),
+                ],
+              ]),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: working ? null : () => Navigator.pop(c), child: const Text('Bekor qilish')),
+            FilledButton(
+              onPressed: working
+                  ? null
+                  : () async {
+                      set(() {
+                        working = true;
+                        error = null;
+                      });
+                      try {
+                        await cloud.connect(apiKey: key.text, dbUrl: url.text, email: email.text, password: pass.text);
+                        if (c.mounted) Navigator.pop(c);
+                        if (context.mounted) toast(context, 'Bulutga ulandi');
+                      } catch (e) {
+                        set(() {
+                          working = false;
+                          error = '$e';
+                        });
+                      }
+                    },
+              child: working
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Text('Ulash'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: cloud,
+      builder: (context, _) {
+        if (!cloud.configured) {
+          return ListTile(
+            leading: const Icon(Icons.cloud_off),
+            title: const Text('Bulut sinxronlash: ulanmagan'),
+            subtitle: const Text("Telefon va kompyuterdagi ma'lumotlarni avtomatik bir xil qilish uchun ulang"),
+            trailing: FilledButton(onPressed: () => _connect(context), child: const Text('Ulash')),
+          );
+        }
+        final status = cloud.busy
+            ? 'Sinxronlanmoqda...'
+            : cloud.lastError != null
+                ? 'Xato: ${cloud.lastError}'
+                : cloud.lastSync != null
+                    ? "Oxirgi sinxronlash: ${cloud.lastSync!.hour.toString().padLeft(2, '0')}:${cloud.lastSync!.minute.toString().padLeft(2, '0')}"
+                    : 'Kutilmoqda...';
+        return ListTile(
+          leading: Icon(cloud.lastError != null ? Icons.cloud_off : Icons.cloud_done,
+              color: cloud.lastError != null ? Colors.red : Colors.green),
+          title: Text('Bulut sinxronlash: ${cloud.email}'),
+          subtitle: Text(status),
+          trailing: Wrap(spacing: 4, children: [
+            IconButton(tooltip: 'Hozir sinxronlash', icon: const Icon(Icons.sync), onPressed: cloud.busy ? null : cloud.sync),
+            IconButton(
+              tooltip: 'Uzish',
+              icon: const Icon(Icons.link_off),
+              onPressed: () async {
+                if (await confirm(context, "Bulutdan uzilsinmi? Bu qurilmadagi ma'lumotlar o'chmaydi.")) {
+                  await cloud.disconnect();
+                }
+              },
+            ),
+          ]),
+        );
+      },
+    );
+  }
+}
+
+class SyncIcon extends StatelessWidget {
+  const SyncIcon({super.key});
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: cloud,
+        builder: (context, _) {
+          if (!cloud.configured) return const SizedBox.shrink();
+          return IconButton(
+            tooltip: cloud.lastError ?? 'Sinxronlash',
+            onPressed: cloud.busy ? null : cloud.sync,
+            icon: cloud.busy
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : Icon(cloud.lastError != null ? Icons.cloud_off : Icons.cloud_done,
+                    color: cloud.lastError != null ? Colors.red : Colors.green),
+          );
+        },
+      );
 }

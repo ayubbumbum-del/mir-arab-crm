@@ -209,8 +209,12 @@ class Store extends ChangeNotifier {
         'attendance': attendance,
       };
 
-  Future<void> save() async {
+  /// Called after every local change (used by cloud sync).
+  void Function()? onChanged;
+
+  Future<void> save({bool fromSync = false}) async {
     notifyListeners();
+    if (!fromSync) onChanged?.call();
     if (_file == null) return;
     final tmp = File('${_file!.path}.tmp');
     await tmp.writeAsString(const JsonEncoder.withIndent(' ').convert(toJson()));
