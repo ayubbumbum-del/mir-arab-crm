@@ -1,0 +1,1490 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'data.dart';
+import 'main.dart' show store;
+
+// ===================================================== helpers
+
+class PageBody extends StatelessWidget {
+  final String title;
+  final List<Widget> actions;
+  final Widget child;
+  final Widget? fab;
+  const PageBody({super.key, required this.title, this.actions = const [], required this.child, this.fab});
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 800;
+    return Scaffold(
+      floatingActionButton: fab,
+      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(16, wide ? 20 : 12, 16, 8),
+          child: Row(children: [
+            if (wide) Expanded(child: Text(title, style: Theme.of(context).textTheme.headlineSmall)),
+            if (!wide) const Spacer(),
+            ...actions,
+          ]),
+        ),
+        Expanded(child: child),
+      ]),
+    );
+  }
+}
+
+class SearchBox extends StatelessWidget {
+  final ValueChanged<String> onChanged;
+  final String hint;
+  const SearchBox({super.key, required this.onChanged, this.hint = 'Qidirish...'});
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 260,
+        child: TextField(
+          decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: hint),
+          onChanged: onChanged,
+        ),
+      );
+}
+
+class Empty extends StatelessWidget {
+  final String text;
+  const Empty(this.text, {super.key});
+  @override
+  Widget build(BuildContext context) => Center(
+      child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Text(text, textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).hintColor))));
+}
+
+class BalanceChip extends StatelessWidget {
+  final int balance;
+  const BalanceChip(this.balance, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    final color = balance < 0 ? Colors.red.shade700 : (balance > 0 ? Colors.green.shade700 : Colors.grey.shade700);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
+      child: Text(money(balance), style: TextStyle(color: color, fontWeight: FontWeight.w600)),
+    );
+  }
+}
+
+class MonthSwitcher extends StatelessWidget {
+  final String month;
+  final ValueChanged<String> onChanged;
+  const MonthSwitcher({super.key, required this.month, required this.onChanged});
+  String _shift(int d) {
+    var y = int.parse(month.substring(0, 4)), m = int.parse(month.substring(5, 7)) + d;
+    if (m < 1) {
+      m = 12;
+      y--;
+    } else if (m > 12) {
+      m = 1;
+      y++;
+    }
+    return '$y-${m.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        IconButton(icon: const Icon(Icons.chevron_left), onPressed: () => onChanged(_shift(-1))),
+        Text(monthName(month), style: const TextStyle(fontWeight: FontWeight.w600)),
+        IconButton(icon: const Icon(Icons.chevron_right), onPressed: () => onChanged(_shift(1))),
+      ]);
+}
+
+Future<bool> confirm(BuildContext context, String text) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        content: Text(text),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Bekor qilish')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Ha')),
+        ],
+      ),
+    ) ??
+    false;
+
+void toast(BuildContext context, String text) =>
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+int parseMoney(String s) => int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+
+final _digits = FilteringTextInputFormatter.digitsOnly;
+
+Future<DateTime?> pickDate(BuildContext context, DateTime initial) => showDatePicker(
+    context: context, initialDate: initial, firstDate: DateTime(2015), lastDate: DateTime(2100));
+
+Future<String?> pickMonth(BuildContext context, String initial) async {
+  var m = initial;
+  return showDialog<String>(
+    context: context,
+    builder: (c) => StatefulBuilder(
+      builder: (c, set) => AlertDialog(
+        title: const Text('Oyni tanlang'),
+        content: MonthSwitcher(month: m, onChanged: (v) => set(() => m = v)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Bekor qilish')),
+          FilledButton(onPressed: () => Navigator.pop(c, m), child: const Text('Tanlash')),
+        ],
+      ),
+    ),
+  );
+}
+
+Future<Student?> pickStudent(BuildContext context) => showDialog<Student>(
+      context: context,
+      builder: (c) {
+        var q = '';
+        return StatefulBuilder(builder: (c, set) {
+          final list = store.students
+              .where((s) => !s.archived && (s.name.toLowerCase().contains(q) || s.phone.contains(q)))
+              .toList()
+            ..sort((a, b) => a.name.compareTo(b.name));
+          return AlertDialog(
+            title: const Text("O'quvchini tanlang"),
+            content: SizedBox(
+              width: 400,
+              height: 420,
+              child: Column(children: [
+                TextField(
+                  autofocus: true,
+                  decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Ism yoki telefon'),
+                  onChanged: (v) => set(() => q = v.toLowerCase()),
+                ),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: ListView(children: [
+                    for (final s in list)
+                      ListTile(
+                          title: Text(s.name),
+                          subtitle: Text(s.phone),
+                          trailing: BalanceChip(store.balance(s)),
+                          onTap: () => Navigator.pop(c, s)),
+                  ]),
+                ),
+              ]),
+            ),
+          );
+        });
+      },
+    );
+
+// ===================================================== dashboard
+
+class DashboardPage extends StatelessWidget {
+  final ValueChanged<int> onOpen;
+  const DashboardPage({super.key, required this.onOpen});
+
+  @override
+  Widget build(BuildContext context) {
+    final now = monthKey(DateTime.now());
+    final active = store.students.where((s) => !s.archived).length;
+    final groups = store.groups.where((g) => !g.archived).length;
+    final debtors = store.debtors;
+    final debtSum = debtors.fold(0, (a, s) => a - store.balance(s));
+    final income = store.incomeIn(now);
+    final expense = store.expenseIn(now);
+    final recent = [...store.payments]..sort((a, b) => b.date.compareTo(a.date));
+
+    Widget card(String label, String value, IconData icon, Color color, int? page) => SizedBox(
+          width: 250,
+          child: Card(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: page == null ? null : () => onOpen(page),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(children: [
+                  CircleAvatar(backgroundColor: color.withValues(alpha: 0.15), child: Icon(icon, color: color)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(label, style: TextStyle(color: Theme.of(context).hintColor)),
+                      Text(value, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+                    ]),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        );
+
+    return PageBody(
+      title: 'Bosh sahifa',
+      child: ListView(padding: const EdgeInsets.all(16), children: [
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          card("Faol o'quvchilar", '$active', Icons.school, Colors.teal, 2),
+          card('Faol lidlar', '${store.leads.where((l) => l.status != 'Rad etdi').length}', Icons.person_search,
+              Colors.purple, 1),
+          card('Guruhlar', '$groups', Icons.groups, Colors.indigo, 3),
+          card('Qarzdorlar', '${debtors.length}', Icons.warning_amber, Colors.red, 6),
+          card('Umumiy qarz', money(debtSum), Icons.money_off, Colors.red, 6),
+          card('${monthName(now)} tushum', money(income), Icons.trending_up, Colors.green, 5),
+          card('${monthName(now)} xarajat', money(expense), Icons.trending_down, Colors.orange, 7),
+          card('${monthName(now)} foyda', money(income - expense), Icons.account_balance_wallet, Colors.blue, null),
+        ]),
+        const SizedBox(height: 24),
+        Text("So'nggi to'lovlar", style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        if (recent.isEmpty) const Empty("Hali to'lovlar yo'q"),
+        for (final p in recent.take(10)) PaymentTile(p),
+      ]),
+    );
+  }
+}
+
+// ===================================================== students
+
+class StudentsPage extends StatefulWidget {
+  const StudentsPage({super.key});
+  @override
+  State<StudentsPage> createState() => _StudentsPageState();
+}
+
+class _StudentsPageState extends State<StudentsPage> {
+  String q = '';
+  String groupFilter = '';
+  bool showArchived = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final list = store.students.where((s) {
+      if (s.archived != showArchived) return false;
+      if (groupFilter.isNotEmpty && !s.enrollments.any((e) => e.groupId == groupFilter && e.end == null)) return false;
+      final ql = q.toLowerCase();
+      return s.name.toLowerCase().contains(ql) || s.phone.contains(ql) || s.parentPhone.contains(ql);
+    }).toList()
+      ..sort((a, b) => a.name.compareTo(b.name));
+
+    return PageBody(
+      title: "O'quvchilar (${list.length})",
+      fab: FloatingActionButton.extended(
+        onPressed: () => editStudent(context, null),
+        icon: const Icon(Icons.person_add),
+        label: const Text("Yangi o'quvchi"),
+      ),
+      actions: [
+        Flexible(
+          child: Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            SearchBox(onChanged: (v) => setState(() => q = v)),
+            DropdownButton<String>(
+              value: groupFilter,
+              items: [
+                const DropdownMenuItem(value: '', child: Text('Barcha guruhlar')),
+                for (final g in store.groups.where((g) => !g.archived))
+                  DropdownMenuItem(value: g.id, child: Text(g.name)),
+              ],
+              onChanged: (v) => setState(() => groupFilter = v ?? ''),
+            ),
+            FilterChip(
+                label: const Text('Arxiv'),
+                selected: showArchived,
+                onSelected: (v) => setState(() => showArchived = v)),
+          ]),
+        ),
+      ],
+      child: list.isEmpty
+          ? const Empty("O'quvchilar yo'q. Yangi o'quvchi qo'shing.")
+          : ListView.separated(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 80),
+              itemCount: list.length,
+              separatorBuilder: (_, _) => const Divider(height: 1),
+              itemBuilder: (c, i) {
+                final s = list[i];
+                final groups = s.enrollments
+                    .where((e) => e.end == null)
+                    .map((e) => store.group(e.groupId)?.name)
+                    .whereType<String>()
+                    .join(', ');
+                return ListTile(
+                  leading: CircleAvatar(child: Text(s.name.isEmpty ? '?' : s.name[0].toUpperCase())),
+                  title: Text(s.name),
+                  subtitle: Text([s.phone, groups].where((e) => e.isNotEmpty).join('  •  ')),
+                  trailing: BalanceChip(store.balance(s)),
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => StudentDetailPage(s.id))),
+                );
+              },
+            ),
+    );
+  }
+}
+
+Future<void> editStudent(BuildContext context, Student? s) async {
+  final name = TextEditingController(text: s?.name);
+  final phone = TextEditingController(text: s?.phone ?? '+998 ');
+  final parent = TextEditingController(text: s?.parentPhone);
+  final note = TextEditingController(text: s?.note);
+  String groupId = '';
+  String start = monthKey(DateTime.now());
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => StatefulBuilder(
+      builder: (c, set) => AlertDialog(
+        title: Text(s == null ? "Yangi o'quvchi" : "O'quvchini tahrirlash"),
+        content: SizedBox(
+          width: 420,
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'Ism familiya *')),
+              const SizedBox(height: 12),
+              TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Telefon')),
+              const SizedBox(height: 12),
+              TextField(controller: parent, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Ota-ona telefoni')),
+              const SizedBox(height: 12),
+              TextField(controller: note, maxLines: 2, decoration: const InputDecoration(labelText: 'Izoh')),
+              if (s == null) ...[
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: groupId,
+                  decoration: const InputDecoration(labelText: 'Guruhga qo\'shish'),
+                  items: [
+                    const DropdownMenuItem(value: '', child: Text('Hozircha guruhsiz')),
+                    for (final g in store.groups.where((g) => !g.archived))
+                      DropdownMenuItem(value: g.id, child: Text('${g.name} (${money(g.price)})')),
+                  ],
+                  onChanged: (v) => set(() => groupId = v ?? ''),
+                ),
+                if (groupId.isNotEmpty)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Boshlagan oyi'),
+                    subtitle: Text(monthName(start)),
+                    trailing: const Icon(Icons.edit_calendar),
+                    onTap: () async {
+                      final m = await pickMonth(c, start);
+                      if (m != null) set(() => start = m);
+                    },
+                  ),
+              ],
+            ]),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Bekor qilish')),
+          FilledButton(
+              onPressed: () {
+                if (name.text.trim().isEmpty) return;
+                Navigator.pop(c, true);
+              },
+              child: const Text('Saqlash')),
+        ],
+      ),
+    ),
+  );
+  if (ok != true) return;
+  final ph = phone.text.trim() == '+998' ? '' : phone.text.trim();
+  if (s == null) {
+    store.students.add(Student(
+      id: newId(),
+      name: name.text.trim(),
+      phone: ph,
+      parentPhone: parent.text.trim(),
+      note: note.text.trim(),
+      enrollments: groupId.isEmpty ? [] : [Enrollment(groupId: groupId, start: start)],
+    ));
+  } else {
+    s
+      ..name = name.text.trim()
+      ..phone = ph
+      ..parentPhone = parent.text.trim()
+      ..note = note.text.trim();
+  }
+  await store.save();
+}
+
+class StudentDetailPage extends StatelessWidget {
+  final String id;
+  const StudentDetailPage(this.id, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final s = store.student(id);
+        if (s == null) return const Scaffold(body: Empty("O'quvchi topilmadi"));
+        final pays = store.paymentsOf(s.id);
+        final bal = store.balance(s);
+        return Scaffold(
+          appBar: AppBar(title: Text(s.name), actions: [
+            IconButton(tooltip: 'Tahrirlash', icon: const Icon(Icons.edit), onPressed: () => editStudent(context, s)),
+            PopupMenuButton<String>(
+              onSelected: (v) async {
+                if (v == 'archive') {
+                  s.archived = !s.archived;
+                  await store.save();
+                } else if (v == 'delete') {
+                  if (await confirm(context, "${s.name} va uning barcha to'lovlari o'chirilsinmi?")) {
+                    store.payments.removeWhere((p) => p.studentId == s.id);
+                    store.students.remove(s);
+                    await store.save();
+                    if (context.mounted) Navigator.pop(context);
+                  }
+                }
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(value: 'archive', child: Text(s.archived ? 'Arxivdan chiqarish' : 'Arxivlash (ketdi)')),
+                const PopupMenuItem(value: 'delete', child: Text("O'chirish")),
+              ],
+            ),
+          ]),
+          floatingActionButton: FloatingActionButton.extended(
+            onPressed: () => addPayment(context, student: s),
+            icon: const Icon(Icons.add_card),
+            label: const Text("To'lov qilish"),
+          ),
+          body: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 90), children: [
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    const Text('Balans: ', style: TextStyle(fontSize: 16)),
+                    BalanceChip(bal),
+                    if (s.archived) const Padding(padding: EdgeInsets.only(left: 8), child: Chip(label: Text('Arxivda'))),
+                  ]),
+                  const SizedBox(height: 8),
+                  if (s.phone.isNotEmpty) _info(Icons.phone, s.phone),
+                  if (s.parentPhone.isNotEmpty) _info(Icons.family_restroom, 'Ota-ona: ${s.parentPhone}'),
+                  _info(Icons.calendar_today, "Qo'shilgan: ${fmtDate(s.createdAt)}"),
+                  _info(Icons.event_busy, 'Qoldirgan darslari: ${store.absences(s.id)}'),
+                  if (s.note.isNotEmpty) _info(Icons.notes, s.note),
+                  _info(Icons.calculate_outlined,
+                      "Jami hisoblangan: ${money(store.charged(s))}   •   To'langan: ${money(store.paid(s))}"),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(child: Text('Guruhlar', style: Theme.of(context).textTheme.titleMedium)),
+              TextButton.icon(
+                  onPressed: () => enrollDialog(context, s), icon: const Icon(Icons.add), label: const Text("Guruhga qo'shish")),
+            ]),
+            if (s.enrollments.isEmpty) const Empty("Guruhga qo'shilmagan"),
+            for (final e in s.enrollments)
+              Card(
+                child: ListTile(
+                  title: Text(store.group(e.groupId)?.name ?? "O'chirilgan guruh"),
+                  subtitle: Text(
+                      '${monthName(e.start)} — ${e.end == null ? 'hozirgacha' : monthName(e.end!)}'
+                      '${e.discount > 0 ? '   •   Chegirma: ${money(e.discount)}/oy' : ''}'),
+                  trailing: PopupMenuButton<String>(
+                    onSelected: (v) async {
+                      if (v == 'end') {
+                        final m = await pickMonth(context, monthKey(DateTime.now()));
+                        if (m == null) return;
+                        e.end = m;
+                      } else if (v == 'resume') {
+                        e.end = null;
+                      } else if (v == 'discount') {
+                        final d = await askNumber(context, 'Oylik chegirma (so\'m)', e.discount);
+                        if (d == null) return;
+                        e.discount = d;
+                      } else if (v == 'remove') {
+                        if (!await confirm(context, "Guruhdan butunlay olib tashlansinmi? (hisob-kitobdan ham chiqadi)")) return;
+                        s.enrollments.remove(e);
+                      }
+                      await store.save();
+                    },
+                    itemBuilder: (_) => [
+                      if (e.end == null) const PopupMenuItem(value: 'end', child: Text("Guruhni tark etdi")),
+                      if (e.end != null) const PopupMenuItem(value: 'resume', child: Text('Qayta davom ettirish')),
+                      const PopupMenuItem(value: 'discount', child: Text('Chegirma belgilash')),
+                      const PopupMenuItem(value: 'remove', child: Text("O'chirish")),
+                    ],
+                  ),
+                ),
+              ),
+            const SizedBox(height: 12),
+            Text("To'lovlar tarixi", style: Theme.of(context).textTheme.titleMedium),
+            if (pays.isEmpty) const Empty("To'lovlar yo'q"),
+            for (final p in pays) PaymentTile(p, showStudent: false),
+          ]),
+        );
+      },
+    );
+  }
+
+  Widget _info(IconData icon, String text) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(children: [Icon(icon, size: 18), const SizedBox(width: 8), Expanded(child: SelectableText(text))]),
+      );
+}
+
+Future<int?> askNumber(BuildContext context, String label, int initial) async {
+  final c = TextEditingController(text: initial == 0 ? '' : '$initial');
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (d) => AlertDialog(
+      content: TextField(
+          controller: c,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          inputFormatters: [_digits],
+          decoration: InputDecoration(labelText: label)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Bekor qilish')),
+        FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Saqlash')),
+      ],
+    ),
+  );
+  return ok == true ? parseMoney(c.text) : null;
+}
+
+Future<void> enrollDialog(BuildContext context, Student s, {String? fixedGroup}) async {
+  String groupId = fixedGroup ?? '';
+  String start = monthKey(DateTime.now());
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => StatefulBuilder(
+      builder: (c, set) => AlertDialog(
+        title: Text("${s.name}: guruhga qo'shish"),
+        content: SizedBox(
+          width: 400,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            DropdownButtonFormField<String>(
+              initialValue: groupId.isEmpty ? null : groupId,
+              decoration: const InputDecoration(labelText: 'Guruh'),
+              items: [
+                for (final g in store.groups.where((g) => !g.archived))
+                  DropdownMenuItem(value: g.id, child: Text('${g.name} (${money(g.price)})')),
+              ],
+              onChanged: (v) => set(() => groupId = v ?? ''),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Boshlagan oyi'),
+              subtitle: Text(monthName(start)),
+              trailing: const Icon(Icons.edit_calendar),
+              onTap: () async {
+                final m = await pickMonth(c, start);
+                if (m != null) set(() => start = m);
+              },
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Bekor qilish')),
+          FilledButton(onPressed: () => Navigator.pop(c, groupId.isNotEmpty), child: const Text("Qo'shish")),
+        ],
+      ),
+    ),
+  );
+  if (ok != true) return;
+  s.enrollments.add(Enrollment(groupId: groupId, start: start));
+  await store.save();
+}
+
+// ===================================================== payments
+
+class PaymentTile extends StatelessWidget {
+  final Payment p;
+  final bool showStudent;
+  const PaymentTile(this.p, {super.key, this.showStudent = true});
+  @override
+  Widget build(BuildContext context) {
+    final s = store.student(p.studentId);
+    final g = store.group(p.groupId);
+    return ListTile(
+      dense: true,
+      leading: const Icon(Icons.payments, color: Colors.green),
+      title: Text(showStudent ? (s?.name ?? "O'chirilgan o'quvchi") : money(p.amount)),
+      subtitle: Text([fmtDate(p.date), p.method, if (g != null) g.name, if (p.note.isNotEmpty) p.note].join('  •  ')),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (showStudent) Text(money(p.amount), style: const TextStyle(fontWeight: FontWeight.w600)),
+        PopupMenuButton<String>(
+          onSelected: (v) async {
+            if (v == 'edit') addPayment(context, existing: p);
+            if (v == 'delete' && await confirm(context, "To'lov (${money(p.amount)}) o'chirilsinmi?")) {
+              store.payments.remove(p);
+              await store.save();
+            }
+          },
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'edit', child: Text('Tahrirlash')),
+            PopupMenuItem(value: 'delete', child: Text("O'chirish")),
+          ],
+        ),
+      ]),
+      onTap: s == null || !showStudent
+          ? null
+          : () => Navigator.push(context, MaterialPageRoute(builder: (_) => StudentDetailPage(s.id))),
+    );
+  }
+}
+
+Future<void> addPayment(BuildContext context, {Student? student, Payment? existing}) async {
+  Student? s = existing != null ? store.student(existing.studentId) : student;
+  s ??= await pickStudent(context);
+  if (s == null || !context.mounted) return;
+  final st = s;
+  final activeGroups = st.enrollments.map((e) => e.groupId).toSet();
+  String groupId = existing?.groupId ??
+      (st.enrollments.where((e) => e.end == null).firstOrNull?.groupId ?? '');
+  final debt = -store.balance(st);
+  int suggested = 0;
+  if (groupId.isNotEmpty) suggested = store.group(groupId)?.price ?? 0;
+  if (debt > 0) suggested = debt;
+  final amount = TextEditingController(text: existing != null ? '${existing.amount}' : (suggested > 0 ? '$suggested' : ''));
+  final note = TextEditingController(text: existing?.note);
+  String method = existing?.method ?? 'Naqd';
+  DateTime date = existing?.date ?? DateTime.now();
+
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => StatefulBuilder(
+      builder: (c, set) => AlertDialog(
+        title: Text("To'lov: ${st.name}"),
+        content: SizedBox(
+          width: 420,
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Align(alignment: Alignment.centerLeft, child: Row(children: [const Text('Joriy balans: '), BalanceChip(store.balance(st))])),
+              const SizedBox(height: 12),
+              TextField(
+                controller: amount,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                inputFormatters: [_digits],
+                decoration: const InputDecoration(labelText: "Summa (so'm) *"),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: groupId,
+                decoration: const InputDecoration(labelText: 'Guruh'),
+                items: [
+                  const DropdownMenuItem(value: '', child: Text('—')),
+                  for (final gid in activeGroups)
+                    if (store.group(gid) != null) DropdownMenuItem(value: gid, child: Text(store.group(gid)!.name)),
+                ],
+                onChanged: (v) => set(() => groupId = v ?? ''),
+              ),
+              const SizedBox(height: 12),
+              Wrap(spacing: 6, children: [
+                for (final m in payMethods)
+                  ChoiceChip(label: Text(m), selected: method == m, onSelected: (_) => set(() => method = m)),
+              ]),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Sana'),
+                subtitle: Text(fmtDate(date)),
+                trailing: const Icon(Icons.calendar_month),
+                onTap: () async {
+                  final d = await pickDate(c, date);
+                  if (d != null) set(() => date = d);
+                },
+              ),
+              TextField(controller: note, decoration: const InputDecoration(labelText: 'Izoh')),
+            ]),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Bekor qilish')),
+          FilledButton(onPressed: () => Navigator.pop(c, parseMoney(amount.text) > 0), child: const Text('Saqlash')),
+        ],
+      ),
+    ),
+  );
+  if (ok != true) return;
+  if (existing != null) {
+    existing
+      ..amount = parseMoney(amount.text)
+      ..groupId = groupId
+      ..method = method
+      ..date = date
+      ..note = note.text.trim();
+  } else {
+    store.payments.add(Payment(
+        id: newId(), studentId: st.id, groupId: groupId, amount: parseMoney(amount.text),
+        date: date, method: method, note: note.text.trim()));
+  }
+  await store.save();
+  if (context.mounted) toast(context, "To'lov saqlandi: ${money(parseMoney(amount.text))}");
+}
+
+class PaymentsPage extends StatefulWidget {
+  const PaymentsPage({super.key});
+  @override
+  State<PaymentsPage> createState() => _PaymentsPageState();
+}
+
+class _PaymentsPageState extends State<PaymentsPage> {
+  String month = monthKey(DateTime.now());
+  @override
+  Widget build(BuildContext context) {
+    final list = store.payments.where((p) => monthKey(p.date) == month).toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+    final total = list.fold(0, (a, p) => a + p.amount);
+    final byMethod = <String, int>{};
+    for (final p in list) {
+      byMethod[p.method] = (byMethod[p.method] ?? 0) + p.amount;
+    }
+    return PageBody(
+      title: "To'lovlar",
+      fab: FloatingActionButton.extended(
+          onPressed: () => addPayment(context), icon: const Icon(Icons.add_card), label: const Text("To'lov qilish")),
+      actions: [MonthSwitcher(month: month, onChanged: (m) => setState(() => month = m))],
+      child: ListView(padding: const EdgeInsets.fromLTRB(8, 0, 8, 80), children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Jami: ${money(total)}  (${list.length} ta)',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+              if (byMethod.isNotEmpty) const SizedBox(height: 6),
+              Wrap(spacing: 16, children: [for (final e in byMethod.entries) Text('${e.key}: ${money(e.value)}')]),
+            ]),
+          ),
+        ),
+        if (list.isEmpty) const Empty("Bu oyda to'lovlar yo'q"),
+        for (final p in list) PaymentTile(p),
+      ]),
+    );
+  }
+}
+
+// ===================================================== debtors
+
+class DebtorsPage extends StatefulWidget {
+  const DebtorsPage({super.key});
+  @override
+  State<DebtorsPage> createState() => _DebtorsPageState();
+}
+
+class _DebtorsPageState extends State<DebtorsPage> {
+  String q = '';
+  @override
+  Widget build(BuildContext context) {
+    final list = store.debtors.where((s) => s.name.toLowerCase().contains(q.toLowerCase())).toList();
+    final total = list.fold(0, (a, s) => a - store.balance(s));
+    return PageBody(
+      title: 'Qarzdorlar',
+      actions: [SearchBox(onChanged: (v) => setState(() => q = v))],
+      child: ListView(padding: const EdgeInsets.fromLTRB(8, 0, 8, 24), children: [
+        Card(
+          color: Colors.red.shade50,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text('${list.length} ta qarzdor, jami qarz: ${money(total)}',
+                style: TextStyle(fontWeight: FontWeight.bold, color: Colors.red.shade800, fontSize: 16)),
+          ),
+        ),
+        if (list.isEmpty) const Empty("Qarzdorlar yo'q"),
+        for (final s in list)
+          ListTile(
+            title: Text(s.name),
+            subtitle: Text([
+              s.phone,
+              if (s.parentPhone.isNotEmpty) 'Ota-ona: ${s.parentPhone}',
+              s.enrollments.where((e) => e.end == null).map((e) => store.group(e.groupId)?.name ?? '').join(', '),
+            ].where((e) => e.isNotEmpty).join('  •  ')),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              BalanceChip(store.balance(s)),
+              IconButton(
+                  tooltip: "To'lov qilish",
+                  icon: const Icon(Icons.add_card),
+                  onPressed: () => addPayment(context, student: s)),
+            ]),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => StudentDetailPage(s.id))),
+          ),
+      ]),
+    );
+  }
+}
+
+// ===================================================== groups
+
+class GroupsPage extends StatefulWidget {
+  const GroupsPage({super.key});
+  @override
+  State<GroupsPage> createState() => _GroupsPageState();
+}
+
+class _GroupsPageState extends State<GroupsPage> {
+  bool showArchived = false;
+  @override
+  Widget build(BuildContext context) {
+    final list = store.groups.where((g) => g.archived == showArchived).toList()..sort((a, b) => a.name.compareTo(b.name));
+    return PageBody(
+      title: 'Guruhlar',
+      fab: FloatingActionButton.extended(
+          onPressed: () => editGroup(context, null), icon: const Icon(Icons.group_add), label: const Text('Yangi guruh')),
+      actions: [
+        FilterChip(label: const Text('Arxiv'), selected: showArchived, onSelected: (v) => setState(() => showArchived = v))
+      ],
+      child: list.isEmpty
+          ? const Empty("Guruhlar yo'q. Yangi guruh yarating.")
+          : ListView(padding: const EdgeInsets.fromLTRB(8, 0, 8, 80), children: [
+              for (final g in list)
+                Card(
+                  child: ListTile(
+                    leading: const CircleAvatar(child: Icon(Icons.groups)),
+                    title: Text(g.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Text([
+                      if (g.course.isNotEmpty) g.course,
+                      if (store.teacher(g.teacherId) != null) store.teacher(g.teacherId)!.name,
+                      if (g.days.isNotEmpty || g.time.isNotEmpty) '${g.days} ${g.time}'.trim(),
+                      '${store.studentsOf(g.id).length} o\'quvchi',
+                    ].join('  •  ')),
+                    trailing: Text(money(g.price)),
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => GroupDetailPage(g.id))),
+                  ),
+                ),
+            ]),
+    );
+  }
+}
+
+Future<void> editGroup(BuildContext context, Group? g) async {
+  final name = TextEditingController(text: g?.name);
+  final course = TextEditingController(text: g?.course ?? 'Arab tili');
+  final price = TextEditingController(text: g == null ? '' : '${g.price}');
+  final days = TextEditingController(text: g?.days);
+  final time = TextEditingController(text: g?.time);
+  final room = TextEditingController(text: g?.room);
+  String teacherId = g?.teacherId ?? '';
+  if (store.teacher(teacherId) == null) teacherId = '';
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => StatefulBuilder(
+      builder: (c, set) => AlertDialog(
+        title: Text(g == null ? 'Yangi guruh' : 'Guruhni tahrirlash'),
+        content: SizedBox(
+          width: 420,
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'Guruh nomi *')),
+              const SizedBox(height: 12),
+              TextField(controller: course, decoration: const InputDecoration(labelText: 'Kurs')),
+              const SizedBox(height: 12),
+              TextField(
+                  controller: price,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [_digits],
+                  decoration: const InputDecoration(labelText: "Oylik narx (so'm) *")),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: teacherId,
+                decoration: const InputDecoration(labelText: "O'qituvchi"),
+                items: [
+                  const DropdownMenuItem(value: '', child: Text('—')),
+                  for (final t in store.teachers) DropdownMenuItem(value: t.id, child: Text(t.name)),
+                ],
+                onChanged: (v) => set(() => teacherId = v ?? ''),
+              ),
+              const SizedBox(height: 12),
+              TextField(controller: days, decoration: const InputDecoration(labelText: 'Kunlar (masalan: Du-Chor-Ju)')),
+              const SizedBox(height: 12),
+              TextField(controller: time, decoration: const InputDecoration(labelText: 'Vaqt (masalan: 14:00)')),
+              const SizedBox(height: 12),
+              TextField(controller: room, decoration: const InputDecoration(labelText: 'Xona')),
+            ]),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Bekor qilish')),
+          FilledButton(
+              onPressed: () => Navigator.pop(c, name.text.trim().isNotEmpty), child: const Text('Saqlash')),
+        ],
+      ),
+    ),
+  );
+  if (ok != true) return;
+  final target = g ?? Group(id: newId(), name: '');
+  target
+    ..name = name.text.trim()
+    ..course = course.text.trim()
+    ..price = parseMoney(price.text)
+    ..teacherId = teacherId
+    ..days = days.text.trim()
+    ..time = time.text.trim()
+    ..room = room.text.trim();
+  if (g == null) store.groups.add(target);
+  await store.save();
+}
+
+class GroupDetailPage extends StatelessWidget {
+  final String id;
+  const GroupDetailPage(this.id, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final g = store.group(id);
+        if (g == null) return const Scaffold(body: Empty('Guruh topilmadi'));
+        final studs = store.studentsOf(g.id);
+        final month = monthKey(DateTime.now());
+        final paidThisMonth = store.payments
+            .where((p) => p.groupId == g.id && monthKey(p.date) == month)
+            .fold(0, (a, p) => a + p.amount);
+        return Scaffold(
+          appBar: AppBar(title: Text(g.name), actions: [
+            IconButton(
+                tooltip: 'Davomat',
+                icon: const Icon(Icons.fact_check_outlined),
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AttendancePage(g.id)))),
+            IconButton(icon: const Icon(Icons.edit), onPressed: () => editGroup(context, g)),
+            PopupMenuButton<String>(
+              onSelected: (v) async {
+                if (v == 'archive') {
+                  g.archived = !g.archived;
+                  await store.save();
+                } else if (v == 'delete') {
+                  if (await confirm(context, "${g.name} guruhi o'chirilsinmi? O'quvchilar o'chmaydi.")) {
+                    for (final s in store.students) {
+                      s.enrollments.removeWhere((e) => e.groupId == g.id);
+                    }
+                    store.groups.remove(g);
+                    await store.save();
+                    if (context.mounted) Navigator.pop(context);
+                  }
+                }
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(value: 'archive', child: Text(g.archived ? 'Arxivdan chiqarish' : 'Arxivlash')),
+                const PopupMenuItem(value: 'delete', child: Text("O'chirish")),
+              ],
+            ),
+          ]),
+          floatingActionButton: FloatingActionButton.extended(
+            icon: const Icon(Icons.person_add),
+            label: const Text("O'quvchi qo'shish"),
+            onPressed: () async {
+              final s = await pickStudent(context);
+              if (s != null && context.mounted) await enrollDialog(context, s, fixedGroup: g.id);
+            },
+          ),
+          body: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 90), children: [
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Wrap(spacing: 24, runSpacing: 8, children: [
+                  Text('Kurs: ${g.course}'),
+                  Text("O'qituvchi: ${store.teacher(g.teacherId)?.name ?? '—'}"),
+                  Text('Narx: ${money(g.price)}/oy'),
+                  Text('Kunlar: ${g.days.isEmpty ? '—' : g.days}  ${g.time}'),
+                  Text('Xona: ${g.room.isEmpty ? '—' : g.room}'),
+                  Text("${monthName(month)} to'landi: ${money(paidThisMonth)}"),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text("O'quvchilar (${studs.length})", style: Theme.of(context).textTheme.titleMedium),
+            if (studs.isEmpty) const Empty("Guruhda o'quvchi yo'q"),
+            for (final s in studs)
+              ListTile(
+                title: Text(s.name),
+                subtitle: Text(s.phone),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  BalanceChip(store.balance(s)),
+                  IconButton(
+                      icon: const Icon(Icons.add_card), onPressed: () => addPayment(context, student: s)),
+                ]),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => StudentDetailPage(s.id))),
+              ),
+          ]),
+        );
+      },
+    );
+  }
+}
+
+// ===================================================== teachers
+
+class TeachersPage extends StatelessWidget {
+  const TeachersPage({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return PageBody(
+      title: "O'qituvchilar",
+      fab: FloatingActionButton.extended(
+          onPressed: () => editTeacher(context, null), icon: const Icon(Icons.person_add), label: const Text("Yangi o'qituvchi")),
+      child: store.teachers.isEmpty
+          ? const Empty("O'qituvchilar yo'q")
+          : ListView(padding: const EdgeInsets.fromLTRB(8, 0, 8, 80), children: [
+              for (final t in store.teachers)
+                Card(
+                  child: ListTile(
+                    leading: CircleAvatar(child: Text(t.name.isEmpty ? '?' : t.name[0])),
+                    title: Text(t.name),
+                    subtitle: Text([
+                      t.phone,
+                      store.groups.where((g) => g.teacherId == t.id && !g.archived).map((g) => g.name).join(', '),
+                    ].where((e) => e.isNotEmpty).join('  •  ')),
+                    trailing: PopupMenuButton<String>(
+                      onSelected: (v) async {
+                        if (v == 'edit') editTeacher(context, t);
+                        if (v == 'delete' && await confirm(context, "${t.name} o'chirilsinmi?")) {
+                          store.teachers.remove(t);
+                          await store.save();
+                        }
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(value: 'edit', child: Text('Tahrirlash')),
+                        PopupMenuItem(value: 'delete', child: Text("O'chirish")),
+                      ],
+                    ),
+                  ),
+                ),
+            ]),
+    );
+  }
+}
+
+Future<void> editTeacher(BuildContext context, Teacher? t) async {
+  final name = TextEditingController(text: t?.name);
+  final phone = TextEditingController(text: t?.phone ?? '+998 ');
+  final note = TextEditingController(text: t?.note);
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text(t == null ? "Yangi o'qituvchi" : "O'qituvchini tahrirlash"),
+      content: SizedBox(
+        width: 400,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'Ism familiya *')),
+          const SizedBox(height: 12),
+          TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Telefon')),
+          const SizedBox(height: 12),
+          TextField(controller: note, decoration: const InputDecoration(labelText: 'Izoh')),
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Bekor qilish')),
+        FilledButton(onPressed: () => Navigator.pop(c, name.text.trim().isNotEmpty), child: const Text('Saqlash')),
+      ],
+    ),
+  );
+  if (ok != true) return;
+  final target = t ?? Teacher(id: newId(), name: '');
+  target
+    ..name = name.text.trim()
+    ..phone = phone.text.trim() == '+998' ? '' : phone.text.trim()
+    ..note = note.text.trim();
+  if (t == null) store.teachers.add(target);
+  await store.save();
+}
+
+// ===================================================== expenses
+
+class ExpensesPage extends StatefulWidget {
+  const ExpensesPage({super.key});
+  @override
+  State<ExpensesPage> createState() => _ExpensesPageState();
+}
+
+class _ExpensesPageState extends State<ExpensesPage> {
+  String month = monthKey(DateTime.now());
+  @override
+  Widget build(BuildContext context) {
+    final list = store.expenses.where((e) => monthKey(e.date) == month).toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+    final total = list.fold(0, (a, e) => a + e.amount);
+    final income = store.incomeIn(month);
+    return PageBody(
+      title: 'Xarajatlar',
+      fab: FloatingActionButton.extended(
+          onPressed: () => editExpense(context, null), icon: const Icon(Icons.add), label: const Text('Xarajat qo\'shish')),
+      actions: [MonthSwitcher(month: month, onChanged: (m) => setState(() => month = m))],
+      child: ListView(padding: const EdgeInsets.fromLTRB(8, 0, 8, 80), children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Wrap(spacing: 24, runSpacing: 8, children: [
+              Text('Tushum: ${money(income)}', style: TextStyle(color: Colors.green.shade700, fontWeight: FontWeight.bold)),
+              Text('Xarajat: ${money(total)}', style: TextStyle(color: Colors.orange.shade800, fontWeight: FontWeight.bold)),
+              Text('Foyda: ${money(income - total)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+            ]),
+          ),
+        ),
+        if (list.isEmpty) const Empty("Bu oyda xarajatlar yo'q"),
+        for (final e in list)
+          ListTile(
+            leading: const Icon(Icons.receipt_long, color: Colors.orange),
+            title: Text(e.title.isEmpty ? e.category : e.title),
+            subtitle: Text('${fmtDate(e.date)}  •  ${e.category}'),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(money(e.amount), style: const TextStyle(fontWeight: FontWeight.w600)),
+              PopupMenuButton<String>(
+                onSelected: (v) async {
+                  if (v == 'edit') editExpense(context, e);
+                  if (v == 'delete' && await confirm(context, "Xarajat o'chirilsinmi?")) {
+                    store.expenses.remove(e);
+                    await store.save();
+                  }
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'edit', child: Text('Tahrirlash')),
+                  PopupMenuItem(value: 'delete', child: Text("O'chirish")),
+                ],
+              ),
+            ]),
+          ),
+      ]),
+    );
+  }
+}
+
+Future<void> editExpense(BuildContext context, Expense? e) async {
+  final title = TextEditingController(text: e?.title);
+  final amount = TextEditingController(text: e == null ? '' : '${e.amount}');
+  String category = e?.category ?? 'Ijara';
+  DateTime date = e?.date ?? DateTime.now();
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => StatefulBuilder(
+      builder: (c, set) => AlertDialog(
+        title: Text(e == null ? 'Yangi xarajat' : 'Xarajatni tahrirlash'),
+        content: SizedBox(
+          width: 400,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final cat in expenseCategories)
+                ChoiceChip(label: Text(cat), selected: category == cat, onSelected: (_) => set(() => category = cat)),
+            ]),
+            const SizedBox(height: 12),
+            TextField(controller: title, decoration: const InputDecoration(labelText: 'Nomi / izoh')),
+            const SizedBox(height: 12),
+            TextField(
+                controller: amount,
+                keyboardType: TextInputType.number,
+                inputFormatters: [_digits],
+                decoration: const InputDecoration(labelText: "Summa (so'm) *")),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Sana'),
+              subtitle: Text(fmtDate(date)),
+              trailing: const Icon(Icons.calendar_month),
+              onTap: () async {
+                final d = await pickDate(c, date);
+                if (d != null) set(() => date = d);
+              },
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Bekor qilish')),
+          FilledButton(onPressed: () => Navigator.pop(c, parseMoney(amount.text) > 0), child: const Text('Saqlash')),
+        ],
+      ),
+    ),
+  );
+  if (ok != true) return;
+  final target = e ?? Expense(id: newId(), title: '', amount: 0, date: date);
+  target
+    ..title = title.text.trim()
+    ..amount = parseMoney(amount.text)
+    ..category = category
+    ..date = date;
+  if (e == null) store.expenses.add(target);
+  await store.save();
+}
+
+// ===================================================== settings
+
+class SettingsPage extends StatelessWidget {
+  const SettingsPage({super.key});
+
+  Future<void> _export(BuildContext context) async {
+    final bytes = Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent(' ').convert(store.toJson())));
+    final d = DateTime.now();
+    final name = 'mirarab_backup_${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}.json';
+    try {
+      final uri = await FilePicker.saveFile(fileName: name, bytes: bytes, mimeType: 'application/json');
+      if (uri != null && context.mounted) toast(context, 'Zaxira nusxa saqlandi');
+    } catch (e) {
+      if (context.mounted) toast(context, 'Xato: $e');
+    }
+  }
+
+  Future<void> _import(BuildContext context) async {
+    try {
+      final files = await FilePicker.pickFiles(dialogTitle: 'Zaxira faylni tanlang');
+      if (files.isEmpty) return;
+      final text = await files.first.xFile.readAsString();
+      final j = jsonDecode(text);
+      if (j is! Map || j['app'] != 'mirarab_crm') throw 'Bu fayl Mir Arab zaxira nusxasi emas';
+      if (!context.mounted) return;
+      if (!await confirm(context, "Hozirgi barcha ma'lumotlar zaxira fayldagisi bilan almashtirilsinmi?")) return;
+      store.fromJson(j);
+      await store.save();
+      if (context.mounted) toast(context, "Ma'lumotlar tiklandi");
+    } catch (e) {
+      if (context.mounted) toast(context, 'Xato: $e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PageBody(
+      title: 'Sozlamalar',
+      child: ListView(padding: const EdgeInsets.all(8), children: [
+        ListTile(
+          leading: const Icon(Icons.business),
+          title: const Text("O'quv markaz nomi"),
+          subtitle: Text(store.centerName),
+          onTap: () async {
+            final c = TextEditingController(text: store.centerName);
+            final ok = await showDialog<bool>(
+              context: context,
+              builder: (d) => AlertDialog(
+                content: TextField(controller: c, autofocus: true),
+                actions: [FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Saqlash'))],
+              ),
+            );
+            if (ok == true && c.text.trim().isNotEmpty) {
+              store.centerName = c.text.trim();
+              await store.save();
+            }
+          },
+        ),
+        const Divider(),
+        ListTile(
+          leading: const Icon(Icons.download),
+          title: const Text('Zaxira nusxa olish (backup)'),
+          subtitle: const Text("Barcha ma'lumotlarni bitta faylga saqlash. Telefon va kompyuter o'rtasida ko'chirish uchun ham."),
+          onTap: () => _export(context),
+        ),
+        ListTile(
+          leading: const Icon(Icons.upload),
+          title: const Text('Zaxiradan tiklash'),
+          subtitle: const Text("Zaxira faylni ochib, ma'lumotlarni tiklash"),
+          onTap: () => _import(context),
+        ),
+        const Divider(),
+        ListTile(
+          leading: const Icon(Icons.info_outline),
+          title: const Text("Ma'lumotlar joyi"),
+          subtitle: SelectableText(store.dataPath),
+        ),
+        const ListTile(
+          leading: Icon(Icons.help_outline),
+          title: Text('Qarz qanday hisoblanadi?'),
+          subtitle: Text("Har bir o'quvchi uchun: guruhga qo'shilgan oyidan hozirgi oygacha (shu oy ham) har oy guruh narxi "
+              "(chegirma ayirilgan holda) hisoblanadi. Balans = to'langan − hisoblangan. Manfiy balans = qarz."),
+        ),
+      ]),
+    );
+  }
+}
+
+// ===================================================== leads
+
+class LeadsPage extends StatefulWidget {
+  const LeadsPage({super.key});
+  @override
+  State<LeadsPage> createState() => _LeadsPageState();
+}
+
+class _LeadsPageState extends State<LeadsPage> {
+  String status = '';
+  @override
+  Widget build(BuildContext context) {
+    final list = store.leads.where((l) => status.isEmpty || l.status == status).toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return PageBody(
+      title: 'Lidlar (yangi qiziquvchilar)',
+      fab: FloatingActionButton.extended(
+          onPressed: () => editLead(context, null), icon: const Icon(Icons.person_add), label: const Text('Yangi lid')),
+      actions: [
+        Flexible(
+          child: Wrap(spacing: 6, runSpacing: 6, children: [
+            ChoiceChip(label: const Text('Hammasi'), selected: status.isEmpty, onSelected: (_) => setState(() => status = '')),
+            for (final st in leadStatuses)
+              ChoiceChip(
+                  label: Text('$st (${store.leads.where((l) => l.status == st).length})'),
+                  selected: status == st,
+                  onSelected: (_) => setState(() => status = st)),
+          ]),
+        ),
+      ],
+      child: list.isEmpty
+          ? const Empty("Lidlar yo'q. Kursga qiziqib qo'ng'iroq qilganlarni shu yerga yozing.")
+          : ListView(padding: const EdgeInsets.fromLTRB(8, 0, 8, 80), children: [
+              for (final l in list)
+                Card(
+                  child: ListTile(
+                    title: Text(l.name),
+                    subtitle: Text([
+                      l.phone,
+                      l.status,
+                      if (store.group(l.groupId) != null) store.group(l.groupId)!.name,
+                      if (l.source.isNotEmpty) l.source,
+                      fmtDate(l.createdAt),
+                      if (l.note.isNotEmpty) l.note,
+                    ].where((e) => e.isNotEmpty).join('  •  ')),
+                    onTap: () => editLead(context, l),
+                    trailing: PopupMenuButton<String>(
+                      onSelected: (v) async {
+                        if (v == 'convert') {
+                          final s = Student(id: newId(), name: l.name, phone: l.phone, note: l.note);
+                          if (l.groupId.isNotEmpty) {
+                            s.enrollments.add(Enrollment(groupId: l.groupId, start: monthKey(DateTime.now())));
+                          }
+                          store.students.add(s);
+                          store.leads.remove(l);
+                          await store.save();
+                          if (context.mounted) {
+                            toast(context, "${l.name} o'quvchilarga qo'shildi");
+                            Navigator.push(context, MaterialPageRoute(builder: (_) => StudentDetailPage(s.id)));
+                          }
+                        } else if (v == 'delete' && await confirm(context, "${l.name} o'chirilsinmi?")) {
+                          store.leads.remove(l);
+                          await store.save();
+                        }
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(value: 'convert', child: Text("O'quvchiga aylantirish")),
+                        PopupMenuItem(value: 'delete', child: Text("O'chirish")),
+                      ],
+                    ),
+                  ),
+                ),
+            ]),
+    );
+  }
+}
+
+Future<void> editLead(BuildContext context, Lead? l) async {
+  final name = TextEditingController(text: l?.name);
+  final phone = TextEditingController(text: l?.phone ?? '+998 ');
+  final source = TextEditingController(text: l?.source);
+  final note = TextEditingController(text: l?.note);
+  String status = l?.status ?? 'Yangi';
+  String groupId = store.group(l?.groupId ?? '') == null ? '' : l!.groupId;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => StatefulBuilder(
+      builder: (c, set) => AlertDialog(
+        title: Text(l == null ? 'Yangi lid' : 'Lidni tahrirlash'),
+        content: SizedBox(
+          width: 420,
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'Ism *')),
+              const SizedBox(height: 12),
+              TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Telefon')),
+              const SizedBox(height: 12),
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                for (final st in leadStatuses)
+                  ChoiceChip(label: Text(st), selected: status == st, onSelected: (_) => set(() => status = st)),
+              ]),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: groupId,
+                decoration: const InputDecoration(labelText: 'Qaysi guruhga (sinov darsi)'),
+                items: [
+                  const DropdownMenuItem(value: '', child: Text('—')),
+                  for (final g in store.groups.where((g) => !g.archived)) DropdownMenuItem(value: g.id, child: Text(g.name)),
+                ],
+                onChanged: (v) => set(() => groupId = v ?? ''),
+              ),
+              const SizedBox(height: 12),
+              TextField(controller: source, decoration: const InputDecoration(labelText: 'Qayerdan bildi (Instagram, Telegram, tanish...)')),
+              const SizedBox(height: 12),
+              TextField(controller: note, maxLines: 2, decoration: const InputDecoration(labelText: 'Izoh')),
+            ]),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Bekor qilish')),
+          FilledButton(onPressed: () => Navigator.pop(c, name.text.trim().isNotEmpty), child: const Text('Saqlash')),
+        ],
+      ),
+    ),
+  );
+  if (ok != true) return;
+  final t = l ?? Lead(id: newId(), name: '');
+  t
+    ..name = name.text.trim()
+    ..phone = phone.text.trim() == '+998' ? '' : phone.text.trim()
+    ..status = status
+    ..groupId = groupId
+    ..source = source.text.trim()
+    ..note = note.text.trim();
+  if (l == null) store.leads.add(t);
+  await store.save();
+}
+
+// ===================================================== attendance
+
+class AttendancePage extends StatefulWidget {
+  final String groupId;
+  const AttendancePage(this.groupId, {super.key});
+  @override
+  State<AttendancePage> createState() => _AttendancePageState();
+}
+
+class _AttendancePageState extends State<AttendancePage> {
+  DateTime date = DateTime.now();
+  late Map<String, bool> marks;
+
+  String get key => '${widget.groupId}|${dayKey(date)}';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _load() {
+    marks = Map.of(store.attendance[key] ?? {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final g = store.group(widget.groupId);
+    final studs = store.studentsOf(widget.groupId);
+    final saved = store.attendance.containsKey(key);
+    return Scaffold(
+      appBar: AppBar(title: Text('Davomat: ${g?.name ?? ''}')),
+      floatingActionButton: FloatingActionButton.extended(
+        icon: const Icon(Icons.save),
+        label: const Text('Saqlash'),
+        onPressed: () async {
+          store.attendance[key] = {for (final s in studs) s.id: marks[s.id] ?? true};
+          await store.save();
+          if (context.mounted) {
+            toast(context, 'Davomat saqlandi');
+            setState(() {});
+          }
+        },
+      ),
+      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 90), children: [
+        ListTile(
+          leading: const Icon(Icons.calendar_month),
+          title: Text(fmtDate(date)),
+          subtitle: Text(saved ? 'Saqlangan' : 'Hali belgilanmagan'),
+          trailing: const Icon(Icons.edit_calendar),
+          onTap: () async {
+            final d = await pickDate(context, date);
+            if (d != null) {
+              setState(() {
+                date = d;
+                _load();
+              });
+            }
+          },
+        ),
+        const Divider(),
+        if (studs.isEmpty) const Empty("Guruhda o'quvchi yo'q"),
+        for (final s in studs)
+          CheckboxListTile(
+            title: Text(s.name),
+            subtitle: Text((marks[s.id] ?? true) ? 'Keldi' : 'Kelmadi',
+                style: TextStyle(color: (marks[s.id] ?? true) ? Colors.green.shade700 : Colors.red.shade700)),
+            value: marks[s.id] ?? true,
+            onChanged: (v) => setState(() => marks[s.id] = v ?? true),
+          ),
+      ]),
+    );
+  }
+}

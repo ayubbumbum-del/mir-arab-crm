@@ -1,0 +1,281 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
+
+String newId() => DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+
+String monthKey(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}';
+
+final _money = NumberFormat('#,##0', 'en_US');
+String money(num v) => "${_money.format(v).replaceAll(',', ' ')} so'm";
+String fmtDate(DateTime d) => DateFormat('dd.MM.yyyy').format(d);
+
+const uzMonths = [
+  'Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun',
+  'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'
+];
+String monthName(String key) {
+  final p = key.split('-');
+  return '${uzMonths[int.parse(p[1]) - 1]} ${p[0]}';
+}
+
+class Teacher {
+  String id, name, phone, note;
+  Teacher({required this.id, required this.name, this.phone = '', this.note = ''});
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'phone': phone, 'note': note};
+  factory Teacher.fromJson(Map j) =>
+      Teacher(id: j['id'], name: j['name'] ?? '', phone: j['phone'] ?? '', note: j['note'] ?? '');
+}
+
+class Group {
+  String id, name, course, teacherId, days, time, room;
+  int price; // monthly price
+  bool archived;
+  Group({
+    required this.id,
+    required this.name,
+    this.course = '',
+    this.teacherId = '',
+    this.days = '',
+    this.time = '',
+    this.room = '',
+    this.price = 0,
+    this.archived = false,
+  });
+  Map<String, dynamic> toJson() => {
+        'id': id, 'name': name, 'course': course, 'teacherId': teacherId, 'days': days,
+        'time': time, 'room': room, 'price': price, 'archived': archived,
+      };
+  factory Group.fromJson(Map j) => Group(
+        id: j['id'], name: j['name'] ?? '', course: j['course'] ?? '', teacherId: j['teacherId'] ?? '',
+        days: j['days'] ?? '', time: j['time'] ?? '', room: j['room'] ?? '',
+        price: (j['price'] ?? 0) as int, archived: j['archived'] ?? false,
+      );
+}
+
+/// A student's membership in a group: from [start] month to [end] month (inclusive), or ongoing.
+class Enrollment {
+  String groupId;
+  String start; // YYYY-MM
+  String? end; // YYYY-MM or null (still studying)
+  int discount; // monthly discount in so'm
+  Enrollment({required this.groupId, required this.start, this.end, this.discount = 0});
+  Map<String, dynamic> toJson() => {'groupId': groupId, 'start': start, 'end': end, 'discount': discount};
+  factory Enrollment.fromJson(Map j) => Enrollment(
+      groupId: j['groupId'], start: j['start'], end: j['end'], discount: (j['discount'] ?? 0) as int);
+}
+
+class Student {
+  String id, name, phone, parentPhone, note;
+  DateTime createdAt;
+  bool archived;
+  List<Enrollment> enrollments;
+  Student({
+    required this.id,
+    required this.name,
+    this.phone = '',
+    this.parentPhone = '',
+    this.note = '',
+    DateTime? createdAt,
+    this.archived = false,
+    List<Enrollment>? enrollments,
+  })  : createdAt = createdAt ?? DateTime.now(),
+        enrollments = enrollments ?? [];
+  Map<String, dynamic> toJson() => {
+        'id': id, 'name': name, 'phone': phone, 'parentPhone': parentPhone, 'note': note,
+        'createdAt': createdAt.toIso8601String(), 'archived': archived,
+        'enrollments': enrollments.map((e) => e.toJson()).toList(),
+      };
+  factory Student.fromJson(Map j) => Student(
+        id: j['id'], name: j['name'] ?? '', phone: j['phone'] ?? '', parentPhone: j['parentPhone'] ?? '',
+        note: j['note'] ?? '', createdAt: DateTime.tryParse(j['createdAt'] ?? '') ?? DateTime.now(),
+        archived: j['archived'] ?? false,
+        enrollments: ((j['enrollments'] ?? []) as List).map((e) => Enrollment.fromJson(e)).toList(),
+      );
+}
+
+const payMethods = ['Naqd', 'Karta', 'Click', 'Payme', "O'tkazma"];
+
+class Payment {
+  String id, studentId, groupId, method, note;
+  int amount;
+  DateTime date;
+  Payment({
+    required this.id,
+    required this.studentId,
+    this.groupId = '',
+    required this.amount,
+    required this.date,
+    this.method = 'Naqd',
+    this.note = '',
+  });
+  Map<String, dynamic> toJson() => {
+        'id': id, 'studentId': studentId, 'groupId': groupId, 'amount': amount,
+        'date': date.toIso8601String(), 'method': method, 'note': note,
+      };
+  factory Payment.fromJson(Map j) => Payment(
+        id: j['id'], studentId: j['studentId'], groupId: j['groupId'] ?? '', amount: (j['amount'] ?? 0) as int,
+        date: DateTime.parse(j['date']), method: j['method'] ?? 'Naqd', note: j['note'] ?? '',
+      );
+}
+
+const expenseCategories = ['Ijara', 'Maosh', 'Kommunal', 'Reklama', 'Kanselyariya', 'Boshqa'];
+
+class Expense {
+  String id, title, category;
+  int amount;
+  DateTime date;
+  Expense({required this.id, required this.title, this.category = 'Boshqa', required this.amount, required this.date});
+  Map<String, dynamic> toJson() =>
+      {'id': id, 'title': title, 'category': category, 'amount': amount, 'date': date.toIso8601String()};
+  factory Expense.fromJson(Map j) => Expense(
+      id: j['id'], title: j['title'] ?? '', category: j['category'] ?? 'Boshqa',
+      amount: (j['amount'] ?? 0) as int, date: DateTime.parse(j['date']));
+}
+
+const leadStatuses = ['Yangi', 'Sinov darsida', "O'ylab ko'radi", 'Rad etdi'];
+
+class Lead {
+  String id, name, phone, source, status, note, groupId;
+  DateTime createdAt;
+  Lead({required this.id, required this.name, this.phone = '', this.source = '', this.status = 'Yangi',
+      this.note = '', this.groupId = '', DateTime? createdAt})
+      : createdAt = createdAt ?? DateTime.now();
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'phone': phone, 'source': source, 'status': status,
+        'note': note, 'groupId': groupId, 'createdAt': createdAt.toIso8601String()};
+  factory Lead.fromJson(Map j) => Lead(id: j['id'], name: j['name'] ?? '', phone: j['phone'] ?? '',
+      source: j['source'] ?? '', status: j['status'] ?? 'Yangi', note: j['note'] ?? '', groupId: j['groupId'] ?? '',
+      createdAt: DateTime.tryParse(j['createdAt'] ?? ''));
+}
+
+String dayKey(DateTime d) => '${monthKey(d)}-${d.day.toString().padLeft(2, '0')}';
+
+class Store extends ChangeNotifier {
+  List<Lead> leads = [];
+  /// attendance['groupId|yyyy-MM-dd'] = {studentId: present}
+  Map<String, Map<String, bool>> attendance = {};
+  List<Teacher> teachers = [];
+  List<Group> groups = [];
+  List<Student> students = [];
+  List<Payment> payments = [];
+  List<Expense> expenses = [];
+  String centerName = 'Mir Arab';
+  File? _file;
+
+  Future<void> load() async {
+    final dir = await getApplicationSupportDirectory();
+    _file = File('${dir.path}${Platform.pathSeparator}mirarab_data.json');
+    if (await _file!.exists()) {
+      try {
+        fromJson(jsonDecode(await _file!.readAsString()));
+      } catch (_) {
+        // keep a copy of an unreadable file instead of overwriting it
+        await _file!.copy('${_file!.path}.broken');
+      }
+    }
+    notifyListeners();
+  }
+
+  String get dataPath => _file?.path ?? '';
+
+  void fromJson(Map j) {
+    centerName = j['centerName'] ?? 'Mir Arab';
+    teachers = ((j['teachers'] ?? []) as List).map((e) => Teacher.fromJson(e)).toList();
+    groups = ((j['groups'] ?? []) as List).map((e) => Group.fromJson(e)).toList();
+    students = ((j['students'] ?? []) as List).map((e) => Student.fromJson(e)).toList();
+    payments = ((j['payments'] ?? []) as List).map((e) => Payment.fromJson(e)).toList();
+    expenses = ((j['expenses'] ?? []) as List).map((e) => Expense.fromJson(e)).toList();
+    leads = ((j['leads'] ?? []) as List).map((e) => Lead.fromJson(e)).toList();
+    attendance = ((j['attendance'] ?? {}) as Map).map((k, v) =>
+        MapEntry(k as String, (v as Map).map((a, b) => MapEntry(a as String, b as bool))));
+  }
+
+  int absences(String studentId) =>
+      attendance.values.where((m) => m[studentId] == false).length;
+
+  Map<String, dynamic> toJson() => {
+        'app': 'mirarab_crm',
+        'version': 1,
+        'centerName': centerName,
+        'teachers': teachers.map((e) => e.toJson()).toList(),
+        'groups': groups.map((e) => e.toJson()).toList(),
+        'students': students.map((e) => e.toJson()).toList(),
+        'payments': payments.map((e) => e.toJson()).toList(),
+        'expenses': expenses.map((e) => e.toJson()).toList(),
+        'leads': leads.map((e) => e.toJson()).toList(),
+        'attendance': attendance,
+      };
+
+  Future<void> save() async {
+    notifyListeners();
+    if (_file == null) return;
+    final tmp = File('${_file!.path}.tmp');
+    await tmp.writeAsString(const JsonEncoder.withIndent(' ').convert(toJson()));
+    await tmp.rename(_file!.path);
+  }
+
+  // ---- lookups ----
+  Teacher? teacher(String id) => teachers.where((t) => t.id == id).firstOrNull;
+  Group? group(String id) => groups.where((g) => g.id == id).firstOrNull;
+  Student? student(String id) => students.where((s) => s.id == id).firstOrNull;
+
+  List<Student> studentsOf(String groupId, {bool activeOnly = true}) {
+    final now = monthKey(DateTime.now());
+    return students.where((s) {
+      if (activeOnly && s.archived) return false;
+      return s.enrollments.any((e) => e.groupId == groupId && (!activeOnly || e.end == null || e.end!.compareTo(now) >= 0));
+    }).toList()
+      ..sort((a, b) => a.name.compareTo(b.name));
+  }
+
+  List<Payment> paymentsOf(String studentId) =>
+      payments.where((p) => p.studentId == studentId).toList()..sort((a, b) => b.date.compareTo(a.date));
+
+  // ---- money ----
+  static List<String> monthsBetween(String start, String end) {
+    final out = <String>[];
+    var y = int.parse(start.substring(0, 4)), m = int.parse(start.substring(5, 7));
+    final ey = int.parse(end.substring(0, 4)), em = int.parse(end.substring(5, 7));
+    while (y < ey || (y == ey && m <= em)) {
+      out.add('$y-${m.toString().padLeft(2, '0')}');
+      m++;
+      if (m > 12) {
+        m = 1;
+        y++;
+      }
+    }
+    return out;
+  }
+
+  /// Total that the student should have paid up to and including [uptoMonth].
+  int charged(Student s, {String? uptoMonth}) {
+    final upto = uptoMonth ?? monthKey(DateTime.now());
+    var total = 0;
+    for (final e in s.enrollments) {
+      final g = group(e.groupId);
+      if (g == null) continue;
+      final end = (e.end != null && e.end!.compareTo(upto) < 0) ? e.end! : upto;
+      if (e.start.compareTo(end) > 0) continue;
+      final months = monthsBetween(e.start, end).length;
+      final fee = (g.price - e.discount).clamp(0, 1 << 40);
+      total += months * fee;
+    }
+    return total;
+  }
+
+  int paid(Student s) => payments.where((p) => p.studentId == s.id).fold(0, (a, p) => a + p.amount);
+
+  /// Positive = student has credit, negative = student owes.
+  int balance(Student s) => paid(s) - charged(s);
+
+  List<Student> get debtors =>
+      students.where((s) => !s.archived && balance(s) < 0).toList()..sort((a, b) => balance(a).compareTo(balance(b)));
+
+  int incomeIn(String month) =>
+      payments.where((p) => monthKey(p.date) == month).fold(0, (a, p) => a + p.amount);
+  int expenseIn(String month) =>
+      expenses.where((p) => monthKey(p.date) == month).fold(0, (a, p) => a + p.amount);
+}
