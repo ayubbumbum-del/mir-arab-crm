@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   windows:
     runs-on: windows-latest
@@ -12,10 +14,16 @@ jobs:
         with:
           channel: stable
       - run: flutter build windows --release
-      - uses: actions/upload-artifact@v4
-        with:
-          name: MirArabCRM-windows
-          path: build/windows/x64/runner/Release/
+      - name: Zip and publish to release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory MirArabCRM | Out-Null
+          Copy-Item -Recurse build/windows/x64/runner/Release/* MirArabCRM/
+          Compress-Archive -Path MirArabCRM -DestinationPath MirArabCRM-Windows.zip
+          gh release view latest 2>$null; if ($LASTEXITCODE -ne 0) { gh release create latest --title "Mir Arab CRM" --notes "Latest build" }
+          gh release upload latest MirArabCRM-Windows.zip --clobber
   android:
     runs-on: ubuntu-latest
     steps:
@@ -28,7 +36,10 @@ jobs:
         with:
           channel: stable
       - run: flutter build apk --release
-      - uses: actions/upload-artifact@v4
-        with:
-          name: MirArabCRM-android
-          path: build/app/outputs/flutter-apk/app-release.apk
+      - name: Publish to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk MirArabCRM.apk
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Mir Arab CRM" --notes "Latest build" || true
+          gh release upload latest MirArabCRM.apk --clobber
