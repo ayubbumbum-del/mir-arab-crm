@@ -23,11 +23,11 @@ String monthName(String key) {
 }
 
 class Teacher {
-  String id, name, phone, note;
-  Teacher({required this.id, required this.name, this.phone = '', this.note = ''});
-  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'phone': phone, 'note': note};
-  factory Teacher.fromJson(Map j) =>
-      Teacher(id: j['id'], name: j['name'] ?? '', phone: j['phone'] ?? '', note: j['note'] ?? '');
+  String id, name, phone, note, pin;
+  Teacher({required this.id, required this.name, this.phone = '', this.note = '', this.pin = ''});
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'phone': phone, 'note': note, 'pin': pin};
+  factory Teacher.fromJson(Map j) => Teacher(
+      id: j['id'], name: j['name'] ?? '', phone: j['phone'] ?? '', note: j['note'] ?? '', pin: '${j['pin'] ?? ''}');
 }
 
 class Group {
@@ -163,6 +163,7 @@ class Store extends ChangeNotifier {
   List<Payment> payments = [];
   List<Expense> expenses = [];
   String centerName = 'Mir Arab';
+  String adminPin = '';
   File? _file;
 
   Future<void> load() async {
@@ -183,6 +184,7 @@ class Store extends ChangeNotifier {
 
   void fromJson(Map j) {
     centerName = j['centerName'] ?? 'Mir Arab';
+    adminPin = '${j['adminPin'] ?? ''}';
     teachers = ((j['teachers'] ?? []) as List).map((e) => Teacher.fromJson(e)).toList();
     groups = ((j['groups'] ?? []) as List).map((e) => Group.fromJson(e)).toList();
     students = ((j['students'] ?? []) as List).map((e) => Student.fromJson(e)).toList();
@@ -193,13 +195,18 @@ class Store extends ChangeNotifier {
         MapEntry(k as String, (v as Map).map((a, b) => MapEntry(a as String, b as bool))));
   }
 
-  int absences(String studentId) =>
-      attendance.values.where((m) => m[studentId] == false).length;
+  int absences(String studentId, {String? month, String? groupId}) => attendance.entries
+      .where((e) =>
+          e.value[studentId] == false &&
+          (groupId == null || e.key.startsWith('$groupId|')) &&
+          (month == null || e.key.contains('|$month-')))
+      .length;
 
   Map<String, dynamic> toJson() => {
         'app': 'mirarab_crm',
         'version': 1,
         'centerName': centerName,
+        'adminPin': adminPin,
         'teachers': teachers.map((e) => e.toJson()).toList(),
         'groups': groups.map((e) => e.toJson()).toList(),
         'students': students.map((e) => e.toJson()).toList(),

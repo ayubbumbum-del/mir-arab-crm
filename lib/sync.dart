@@ -71,7 +71,7 @@ class CloudSync extends ChangeNotifier {
       _debounce?.cancel();
       _debounce = Timer(const Duration(seconds: 2), sync);
     };
-    _periodic = Timer.periodic(const Duration(seconds: 60), (_) {
+    _periodic = Timer.periodic(const Duration(seconds: 20), (_) {
       if (configured) sync();
     });
     if (configured) unawaited(sync());
@@ -175,7 +175,7 @@ class CloudSync extends ChangeNotifier {
     add('expenses', store.expenses);
     add('leads', store.leads);
     store.attendance.forEach((k, v) => out['attendance/${_attKey(k)}'] = {'k': k, 'm': v});
-    out['meta/center'] = {'centerName': store.centerName};
+    out['meta/center'] = {'centerName': store.centerName, 'adminPin': store.adminPin};
     return out;
   }
 
@@ -197,6 +197,7 @@ class CloudSync extends ChangeNotifier {
     };
     final meta = recs['meta/center'];
     if (meta is Map && meta['centerName'] != null) store.centerName = meta['centerName'];
+    if (meta is Map) store.adminPin = '${meta['adminPin'] ?? ''}';
   }
 
   Future<void> sync() async {

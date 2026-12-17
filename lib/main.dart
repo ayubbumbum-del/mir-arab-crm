@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'auth.dart';
 import 'data.dart';
 import 'screens.dart';
 import 'sync.dart';
@@ -11,6 +12,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await store.load();
   await cloud.init();
+  await session.load();
   runApp(const MirArabApp());
 }
 
@@ -27,7 +29,7 @@ class MirArabApp extends StatelessWidget {
         useMaterial3: true,
         inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder(), isDense: true),
       ),
-      home: const HomeShell(),
+      home: const AuthGate(),
     );
   }
 }

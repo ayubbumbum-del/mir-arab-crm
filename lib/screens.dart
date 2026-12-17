@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'auth.dart' show session;
 import 'data.dart';
 import 'main.dart' show store, cloud;
 
@@ -982,7 +983,10 @@ class GroupDetailPage extends StatelessWidget {
             for (final s in studs)
               ListTile(
                 title: Text(s.name),
-                subtitle: Text(s.phone),
+                subtitle: Text([
+                  s.phone,
+                  '${monthName(month)}: ${store.absences(s.id, month: month, groupId: g.id)} marta kelmadi',
+                ].where((e) => e.isNotEmpty).join('  •  ')),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   BalanceChip(store.balance(s)),
                   IconButton(
@@ -1018,6 +1022,7 @@ class TeachersPage extends StatelessWidget {
                     subtitle: Text([
                       t.phone,
                       store.groups.where((g) => g.teacherId == t.id && !g.archived).map((g) => g.name).join(', '),
+                      t.pin.isEmpty ? "PIN yo'q" : 'PIN bor',
                     ].where((e) => e.isNotEmpty).join('  •  ')),
                     trailing: PopupMenuButton<String>(
                       onSelected: (v) async {
@@ -1043,6 +1048,7 @@ Future<void> editTeacher(BuildContext context, Teacher? t) async {
   final name = TextEditingController(text: t?.name);
   final phone = TextEditingController(text: t?.phone ?? '+998 ');
   final note = TextEditingController(text: t?.note);
+  final pin = TextEditingController(text: t?.pin);
   final ok = await showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
@@ -1055,6 +1061,14 @@ Future<void> editTeacher(BuildContext context, Teacher? t) async {
           TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Telefon')),
           const SizedBox(height: 12),
           TextField(controller: note, decoration: const InputDecoration(labelText: 'Izoh')),
+          const SizedBox(height: 12),
+          TextField(
+              controller: pin,
+              keyboardType: TextInputType.number,
+              inputFormatters: [_digits],
+              decoration: const InputDecoration(
+                  labelText: 'Kirish PIN-kodi',
+                  helperText: "O'qituvchi o'z telefonida shu PIN bilan kirib davomat qiladi")),
         ]),
       ),
       actions: [
@@ -1068,7 +1082,8 @@ Future<void> editTeacher(BuildContext context, Teacher? t) async {
   target
     ..name = name.text.trim()
     ..phone = phone.text.trim() == '+998' ? '' : phone.text.trim()
-    ..note = note.text.trim();
+    ..note = note.text.trim()
+    ..pin = pin.text.trim();
   if (t == null) store.teachers.add(target);
   await store.save();
 }
@@ -1228,6 +1243,44 @@ class SettingsPage extends StatelessWidget {
       title: 'Sozlamalar',
       child: ListView(padding: const EdgeInsets.all(8), children: [
         const CloudSyncCard(),
+        const Divider(),
+        ListTile(
+          leading: const Icon(Icons.lock_outline),
+          title: const Text('Administrator PIN-kodi'),
+          subtitle: Text(store.adminPin.isEmpty
+              ? "O'rnatilmagan: ilovani ochgan har kim admin bo'lib kiradi"
+              : "O'rnatilgan. O'qituvchilar to'lovlarni ko'ra olmaydi."),
+          onTap: () async {
+            final c = TextEditingController();
+            final ok = await showDialog<bool>(
+              context: context,
+              builder: (d) => AlertDialog(
+                title: const Text('Yangi admin PIN-kodi'),
+                content: TextField(
+                    controller: c,
+                    autofocus: true,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [_digits],
+                    decoration: const InputDecoration(labelText: "PIN (bo'sh qoldirsangiz o'chadi)")),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Bekor qilish')),
+                  FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Saqlash')),
+                ],
+              ),
+            );
+            if (ok == true) {
+              store.adminPin = c.text.trim();
+              await session.login('admin', withPin: store.adminPin.isNotEmpty);
+              await store.save();
+            }
+          },
+        ),
+        ListTile(
+          leading: const Icon(Icons.logout),
+          title: const Text('Chiqish'),
+          subtitle: const Text("Kirish oynasiga qaytish (o'qituvchi sifatida kirish uchun)"),
+          onTap: session.logout,
+        ),
         const Divider(),
         ListTile(
           leading: const Icon(Icons.business),
