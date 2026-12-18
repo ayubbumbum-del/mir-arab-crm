@@ -1117,11 +1117,9 @@ Future<void> editTeacher(BuildContext context, Teacher? t) async {
   final phone = TextEditingController(text: t?.phone ?? '+998 ');
   final note = TextEditingController(text: t?.note);
   final pin = TextEditingController(text: t?.pin);
-  final salary = TextEditingController(text: (t?.salaryValue ?? 0) == 0 ? '' : '${t!.salaryValue}');
-  String salaryType = t?.salaryType ?? 'percent';
   final ok = await showDialog<bool>(
     context: context,
-    builder: (c) => StatefulBuilder(builder: (c, set) => AlertDialog(
+    builder: (c) => StatefulBuilder(builder: (c, _) => AlertDialog(
       title: Text(t == null ? "Yangi o'qituvchi" : "O'qituvchini tahrirlash"),
       content: SizedBox(
         width: 400,
@@ -1139,20 +1137,6 @@ Future<void> editTeacher(BuildContext context, Teacher? t) async {
               decoration: const InputDecoration(
                   labelText: 'Kirish PIN-kodi',
                   helperText: "O'qituvchi o'z telefonida shu PIN bilan kirib davomat qiladi")),
-          const SizedBox(height: 16),
-          Row(children: [
-            const Text('Maosh: '),
-            ChoiceChip(label: const Text('Foiz %'), selected: salaryType == 'percent', onSelected: (_) => set(() => salaryType = 'percent')),
-            const SizedBox(width: 6),
-            ChoiceChip(label: const Text('Belgilangan'), selected: salaryType == 'fixed', onSelected: (_) => set(() => salaryType = 'fixed')),
-          ]),
-          const SizedBox(height: 8),
-          TextField(
-              controller: salary,
-              keyboardType: TextInputType.number,
-              inputFormatters: [_digits],
-              decoration: InputDecoration(
-                  labelText: salaryType == 'percent' ? "Guruhlari to'lovidan foiz (%)" : "Oylik summa (so'm)")),
         ])),
       ),
       actions: [
@@ -1167,9 +1151,7 @@ Future<void> editTeacher(BuildContext context, Teacher? t) async {
     ..name = name.text.trim()
     ..phone = phone.text.trim() == '+998' ? '' : phone.text.trim()
     ..note = note.text.trim()
-    ..pin = pin.text.trim()
-    ..salaryType = salaryType
-    ..salaryValue = parseMoney(salary.text);
+    ..pin = pin.text.trim();
   if (t == null) store.teachers.add(target);
   await store.save();
 }

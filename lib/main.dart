@@ -119,7 +119,6 @@ class _HomeShellState extends State<HomeShell> {
     _Dest("To'lovlar", Icons.payments_outlined, Icons.payments, () => const PaymentsPage()),
     _Dest('Qarzdorlar', Icons.warning_amber_outlined, Icons.warning_amber, () => const DebtorsPage()),
     _Dest('Xarajatlar', Icons.receipt_long_outlined, Icons.receipt_long, () => const ExpensesPage()),
-    _Dest('Maoshlar', Icons.account_balance_wallet_outlined, Icons.account_balance_wallet, () => const SalaryPage()),
     _Dest('Sozlamalar', Icons.settings_outlined, Icons.settings, () => const SettingsPage()),
   ];
 
@@ -127,7 +126,7 @@ class _HomeShellState extends State<HomeShell> {
     _Section('ASOSIY', 0),
     _Section("O'QUV JARAYONI", 1),
     _Section('MOLIYA', 6),
-    _Section('TIZIM', 10),
+    _Section('TIZIM', 9),
   ];
 
   Widget _sidebar(BuildContext context, {VoidCallback? afterTap}) {
