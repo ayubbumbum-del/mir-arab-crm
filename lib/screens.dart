@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'auth.dart' show session;
 import 'data.dart';
 import 'main.dart' show store, cloud;
+import 'sync.dart' show defaultApiKey, defaultDbUrl;
 
 // ===================================================== helpers
 
@@ -1550,8 +1551,8 @@ class CloudSyncCard extends StatelessWidget {
   const CloudSyncCard({super.key});
 
   Future<void> _connect(BuildContext context) async {
-    final key = TextEditingController(text: cloud.apiKey);
-    final url = TextEditingController(text: cloud.dbUrl);
+    final key = TextEditingController(text: cloud.apiKey.isEmpty ? defaultApiKey : cloud.apiKey);
+    final url = TextEditingController(text: cloud.dbUrl.isEmpty ? defaultDbUrl : cloud.dbUrl);
     final email = TextEditingController(text: cloud.email);
     final pass = TextEditingController();
     String? error;
@@ -1566,14 +1567,7 @@ class CloudSyncCard extends StatelessWidget {
             width: 460,
             child: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Text("Telefon va kompyuterda bir xil ma'lumotlarni kiriting. Ikkalasi ham bitta bazaga ulanadi."),
-                const SizedBox(height: 12),
-                TextField(controller: key, decoration: const InputDecoration(labelText: 'Web API key')),
-                const SizedBox(height: 12),
-                TextField(
-                    controller: url,
-                    decoration: const InputDecoration(
-                        labelText: 'Database URL', hintText: 'https://....firebasedatabase.app')),
+                const Text("Bulut email va parolini kiriting. Barcha qurilmalarda bir xil."),
                 const SizedBox(height: 12),
                 TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email')),
                 const SizedBox(height: 12),

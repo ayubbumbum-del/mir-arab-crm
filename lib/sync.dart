@@ -14,6 +14,10 @@ import 'data.dart';
 /// `{"v": <record json>, "u": <updated ms>, "d": <deleted?>}`. On each sync the
 /// local changes since the last sync get a fresh timestamp, the remote copy is
 /// downloaded, and for every record the newest version wins.
+/// This center's Firebase project (not secret: access needs the email + password account).
+const defaultApiKey = 'AIzaSyDovLKo3djdRbs963vqKdbj-geRWyzMTrg';
+const defaultDbUrl = 'https://mir-arab-crm-default-rtdb.firebaseio.com';
+
 class CloudSync extends ChangeNotifier {
   final Store store;
   CloudSync(this.store);
