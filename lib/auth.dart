@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'data.dart';
-import 'main.dart' show store, cloud, HomeShell;
+import 'main.dart' show store, cloud, HomeShell, brandGold;
 import 'screens.dart';
 
 /// Who is using this device: the admin, or one teacher.
@@ -14,6 +14,7 @@ class Session extends ChangeNotifier {
   String role = ''; // '', 'admin', 'teacher'
   String teacherId = '';
   bool withPin = false;
+  bool dark = false;
   File? _file;
 
   Future<void> load() async {
@@ -25,6 +26,7 @@ class Session extends ChangeNotifier {
         role = j['role'] ?? '';
         teacherId = j['teacherId'] ?? '';
         withPin = j['withPin'] ?? false;
+        dark = j['dark'] ?? false;
       }
     } catch (_) {}
     store.addListener(_check);
@@ -40,12 +42,18 @@ class Session extends ChangeNotifier {
   }
 
   Future<void> _save() async =>
-      _file?.writeAsString(jsonEncode({'role': role, 'teacherId': teacherId, 'withPin': withPin}));
+      _file?.writeAsString(jsonEncode({'role': role, 'teacherId': teacherId, 'withPin': withPin, 'dark': dark}));
 
   Future<void> login(String role, {String teacherId = '', bool withPin = true}) async {
     this.role = role;
     this.teacherId = teacherId;
     this.withPin = withPin;
+    await _save();
+    notifyListeners();
+  }
+
+  Future<void> toggleDark() async {
+    dark = !dark;
     await _save();
     notifyListeners();
   }
@@ -121,16 +129,34 @@ class LoginPage extends StatelessWidget {
       builder: (context, _) {
         final teachers = store.teachers.where((t) => t.pin.isNotEmpty).toList()..sort((a, b) => a.name.compareTo(b.name));
         return Scaffold(
-          body: Center(
+          body: Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                  begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF0B6E5F), Color(0xFF07473D)]),
+            ),
+            child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 460),
               child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(24), children: [
+                Center(
+                  child: Container(
+                    width: 72,
+                    height: 72,
+                    decoration: BoxDecoration(color: brandGold, borderRadius: BorderRadius.circular(20)),
+                    alignment: Alignment.center,
+                    child: const Text('ع', style: TextStyle(fontSize: 40, color: Colors.white, fontWeight: FontWeight.bold)),
+                  ),
+                ),
+                const SizedBox(height: 16),
                 Text(store.centerName,
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
+                    style: Theme.of(context)
+                        .textTheme
+                        .headlineMedium
+                        ?.copyWith(fontWeight: FontWeight.w800, color: Colors.white)),
                 const SizedBox(height: 4),
-                const Text('Kim kiryapti?', textAlign: TextAlign.center),
-                const SizedBox(height: 16),
+                const Text('Kim kiryapti?', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
+                const SizedBox(height: 20),
                 const Card(child: CloudSyncCard()),
                 const SizedBox(height: 8),
                 Card(
@@ -162,10 +188,12 @@ class LoginPage extends StatelessWidget {
                     child: Text(
                       "O'qituvchi bo'lsangiz: avval yuqoridagi \"Ulash\" orqali bulutga ulaning, shunda ismingiz shu yerda chiqadi.",
                       textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white70),
                     ),
                   ),
               ]),
             ),
+          ),
           ),
         );
       },

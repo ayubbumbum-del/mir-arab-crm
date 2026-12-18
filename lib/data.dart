@@ -13,6 +13,10 @@ final _money = NumberFormat('#,##0', 'en_US');
 String money(num v) => "${_money.format(v).replaceAll(',', ' ')} so'm";
 String fmtDate(DateTime d) => DateFormat('dd.MM.yyyy').format(d);
 
+const uzWeekdays = ['Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba', 'Yakshanba'];
+const uzWeekdaysShort = ['Du', 'Se', 'Chor', 'Pay', 'Ju', 'Sha', 'Yak'];
+String weekdaysText(List<int> d) => (List.of(d)..sort()).map((i) => uzWeekdaysShort[i - 1]).join('-');
+
 const uzMonths = [
   'Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun',
   'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'
@@ -24,17 +28,34 @@ String monthName(String key) {
 
 class Teacher {
   String id, name, phone, note, pin;
-  Teacher({required this.id, required this.name, this.phone = '', this.note = '', this.pin = ''});
-  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'phone': phone, 'note': note, 'pin': pin};
+  String salaryType; // 'fixed' or 'percent'
+  int salaryValue; // so'm per month, or percent of the teacher's groups' payments
+  Teacher({
+    required this.id,
+    required this.name,
+    this.phone = '',
+    this.note = '',
+    this.pin = '',
+    this.salaryType = 'percent',
+    this.salaryValue = 0,
+  });
+  Map<String, dynamic> toJson() => {
+        'id': id, 'name': name, 'phone': phone, 'note': note, 'pin': pin,
+        'salaryType': salaryType, 'salaryValue': salaryValue,
+      };
   factory Teacher.fromJson(Map j) => Teacher(
-      id: j['id'], name: j['name'] ?? '', phone: j['phone'] ?? '', note: j['note'] ?? '', pin: '${j['pin'] ?? ''}');
+        id: j['id'], name: j['name'] ?? '', phone: j['phone'] ?? '', note: j['note'] ?? '', pin: '${j['pin'] ?? ''}',
+        salaryType: j['salaryType'] ?? 'percent', salaryValue: (j['salaryValue'] ?? 0) as int,
+      );
 }
 
 class Group {
   String id, name, course, teacherId, days, time, room;
   int price; // monthly price
   bool archived;
+  List<int> weekdays; // 1 = Monday ... 7 = Sunday
   Group({
+    List<int>? weekdays,
     required this.id,
     required this.name,
     this.course = '',
@@ -44,15 +65,16 @@ class Group {
     this.room = '',
     this.price = 0,
     this.archived = false,
-  });
+  }) : weekdays = weekdays ?? [];
   Map<String, dynamic> toJson() => {
         'id': id, 'name': name, 'course': course, 'teacherId': teacherId, 'days': days,
-        'time': time, 'room': room, 'price': price, 'archived': archived,
+        'time': time, 'room': room, 'price': price, 'archived': archived, 'weekdays': weekdays,
       };
   factory Group.fromJson(Map j) => Group(
         id: j['id'], name: j['name'] ?? '', course: j['course'] ?? '', teacherId: j['teacherId'] ?? '',
         days: j['days'] ?? '', time: j['time'] ?? '', room: j['room'] ?? '',
         price: (j['price'] ?? 0) as int, archived: j['archived'] ?? false,
+        weekdays: ((j['weekdays'] ?? []) as List).map((e) => (e as num).toInt()).toList(),
       );
 }
 
@@ -125,15 +147,26 @@ class Payment {
 const expenseCategories = ['Ijara', 'Maosh', 'Kommunal', 'Reklama', 'Kanselyariya', 'Boshqa'];
 
 class Expense {
-  String id, title, category;
+  String id, title, category, teacherId, forMonth;
   int amount;
   DateTime date;
-  Expense({required this.id, required this.title, this.category = 'Boshqa', required this.amount, required this.date});
-  Map<String, dynamic> toJson() =>
-      {'id': id, 'title': title, 'category': category, 'amount': amount, 'date': date.toIso8601String()};
+  Expense({
+    required this.id,
+    required this.title,
+    this.category = 'Boshqa',
+    required this.amount,
+    required this.date,
+    this.teacherId = '',
+    this.forMonth = '',
+  });
+  Map<String, dynamic> toJson() => {
+        'id': id, 'title': title, 'category': category, 'amount': amount, 'date': date.toIso8601String(),
+        'teacherId': teacherId, 'forMonth': forMonth,
+      };
   factory Expense.fromJson(Map j) => Expense(
       id: j['id'], title: j['title'] ?? '', category: j['category'] ?? 'Boshqa',
-      amount: (j['amount'] ?? 0) as int, date: DateTime.parse(j['date']));
+      amount: (j['amount'] ?? 0) as int, date: DateTime.parse(j['date']),
+      teacherId: j['teacherId'] ?? '', forMonth: j['forMonth'] ?? '');
 }
 
 const leadStatuses = ['Yangi', 'Sinov darsida', "O'ylab ko'radi", 'Rad etdi'];
@@ -284,6 +317,22 @@ class Store extends ChangeNotifier {
 
   List<Student> get debtors =>
       students.where((s) => !s.archived && balance(s) < 0).toList()..sort((a, b) => balance(a).compareTo(balance(b)));
+
+  /// Payments received in [month] for the groups this teacher leads.
+  int teacherIncome(String teacherId, String month) {
+    final gids = groups.where((g) => g.teacherId == teacherId).map((g) => g.id).toSet();
+    return payments
+        .where((p) => gids.contains(p.groupId) && monthKey(p.date) == month)
+        .fold(0, (a, p) => a + p.amount);
+  }
+
+  int salaryFor(Teacher t, String month) =>
+      t.salaryType == 'fixed' ? t.salaryValue : (teacherIncome(t.id, month) * t.salaryValue / 100).round();
+
+  /// Salary expenses already recorded for the teacher in [month].
+  int salaryPaid(Teacher t, String month) => expenses
+      .where((e) => e.category == 'Maosh' && e.teacherId == t.id && e.forMonth == month)
+      .fold(0, (a, e) => a + e.amount);
 
   int incomeIn(String month) =>
       payments.where((p) => monthKey(p.date) == month).fold(0, (a, p) => a + p.amount);

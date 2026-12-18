@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'auth.dart' show session;
 import 'data.dart';
+import 'features.dart';
 import 'main.dart' show store, cloud;
 import 'sync.dart' show defaultApiKey, defaultDbUrl;
 
@@ -27,7 +28,10 @@ class PageBody extends StatelessWidget {
         Padding(
           padding: EdgeInsets.fromLTRB(16, wide ? 20 : 12, 16, 8),
           child: Row(children: [
-            if (wide) Expanded(child: Text(title, style: Theme.of(context).textTheme.headlineSmall)),
+            if (wide)
+              Expanded(
+                  child: Text(title,
+                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800))),
             if (!wide) const Spacer(),
             ...actions,
           ]),
@@ -181,7 +185,7 @@ Future<Student?> pickStudent(BuildContext context) => showDialog<Student>(
 // ===================================================== dashboard
 
 class DashboardPage extends StatelessWidget {
-  final ValueChanged<int> onOpen;
+  final ValueChanged<String> onOpen;
   const DashboardPage({super.key, required this.onOpen});
 
   @override
@@ -193,50 +197,67 @@ class DashboardPage extends StatelessWidget {
     final debtSum = debtors.fold(0, (a, s) => a - store.balance(s));
     final income = store.incomeIn(now);
     final expense = store.expenseIn(now);
+    final leads = store.leads.where((l) => l.status != 'Rad etdi').length;
     final recent = [...store.payments]..sort((a, b) => b.date.compareTo(a.date));
+    final wide = MediaQuery.sizeOf(context).width >= 1200;
+    final h = DateTime.now().hour;
+    final greet = h < 12 ? 'Xayrli tong' : (h < 18 ? 'Xayrli kun' : 'Xayrli kech');
 
-    Widget card(String label, String value, IconData icon, Color color, int? page) => SizedBox(
-          width: 250,
-          child: Card(
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: page == null ? null : () => onOpen(page),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(children: [
-                  CircleAvatar(backgroundColor: color.withValues(alpha: 0.15), child: Icon(icon, color: color)),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(label, style: TextStyle(color: Theme.of(context).hintColor)),
-                      Text(value, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-                    ]),
-                  ),
-                ]),
-              ),
-            ),
-          ),
-        );
+    final recentCard = Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Text("So'nggi to'lovlar", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+            const Spacer(),
+            TextButton(onPressed: () => onOpen("To'lovlar"), child: const Text('Hammasi')),
+          ]),
+          if (recent.isEmpty) const Empty("Hali to'lovlar yo'q"),
+          for (final p in recent.take(6)) PaymentTile(p),
+        ]),
+      ),
+    );
 
     return PageBody(
-      title: 'Bosh sahifa',
-      child: ListView(padding: const EdgeInsets.all(16), children: [
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          card("Faol o'quvchilar", '$active', Icons.school, Colors.teal, 2),
-          card('Faol lidlar', '${store.leads.where((l) => l.status != 'Rad etdi').length}', Icons.person_search,
-              Colors.purple, 1),
-          card('Guruhlar', '$groups', Icons.groups, Colors.indigo, 3),
-          card('Qarzdorlar', '${debtors.length}', Icons.warning_amber, Colors.red, 6),
-          card('Umumiy qarz', money(debtSum), Icons.money_off, Colors.red, 6),
-          card('${monthName(now)} tushum', money(income), Icons.trending_up, Colors.green, 5),
-          card('${monthName(now)} xarajat', money(expense), Icons.trending_down, Colors.orange, 7),
-          card('${monthName(now)} foyda', money(income - expense), Icons.account_balance_wallet, Colors.blue, null),
+      title: '$greet!',
+      actions: [
+        FilledButton.icon(
+          onPressed: () => addPayment(context),
+          icon: const Icon(Icons.add_card),
+          label: const Text("To'lov qabul qilish"),
+        ),
+      ],
+      child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
+        Wrap(spacing: 12, runSpacing: 12, children: [
+          StatCard(label: "Faol o'quvchilar", value: '$active', icon: Icons.school,
+              colors: const [Color(0xFF0B6E5F), Color(0xFF15A085)], onTap: () => onOpen("O'quvchilar")),
+          StatCard(label: 'Guruhlar', value: '$groups', icon: Icons.groups,
+              colors: const [Color(0xFF3949AB), Color(0xFF5C6BC0)], onTap: () => onOpen('Guruhlar')),
+          StatCard(label: 'Faol lidlar', value: '$leads', icon: Icons.person_search,
+              colors: const [Color(0xFF7B1FA2), Color(0xFFAB47BC)], onTap: () => onOpen('Lidlar')),
+          StatCard(label: 'Qarzdorlar (${debtors.length})', value: money(debtSum), icon: Icons.warning_amber,
+              colors: const [Color(0xFFC62828), Color(0xFFEF5350)], onTap: () => onOpen('Qarzdorlar')),
+          StatCard(label: '${monthName(now)} tushum', value: money(income), icon: Icons.trending_up,
+              colors: const [Color(0xFF2E7D32), Color(0xFF66BB6A)], onTap: () => onOpen("To'lovlar")),
+          StatCard(label: '${monthName(now)} xarajat', value: money(expense), icon: Icons.trending_down,
+              colors: const [Color(0xFFB7791F), Color(0xFFE0A93B)], onTap: () => onOpen('Xarajatlar')),
+          StatCard(label: '${monthName(now)} foyda', value: money(income - expense), icon: Icons.account_balance_wallet,
+              colors: const [Color(0xFF00838F), Color(0xFF26C6DA)]),
         ]),
-        const SizedBox(height: 24),
-        Text("So'nggi to'lovlar", style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 16),
+        if (wide)
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Expanded(flex: 3, child: IncomeChart()),
+            const SizedBox(width: 12),
+            const Expanded(flex: 2, child: TodayClasses()),
+          ])
+        else ...[
+          const IncomeChart(),
+          const SizedBox(height: 8),
+          const TodayClasses(),
+        ],
         const SizedBox(height: 8),
-        if (recent.isEmpty) const Empty("Hali to'lovlar yo'q"),
-        for (final p in recent.take(10)) PaymentTile(p),
+        recentCard,
       ]),
     );
   }
@@ -289,6 +310,10 @@ class _StudentsPageState extends State<StudentsPage> {
                 label: const Text('Arxiv'),
                 selected: showArchived,
                 onSelected: (v) => setState(() => showArchived = v)),
+            IconButton(
+                tooltip: 'Excelga eksport',
+                icon: const Icon(Icons.file_download_outlined),
+                onPressed: () => exportStudents(context)),
           ]),
         ),
       ],
@@ -732,7 +757,13 @@ class _PaymentsPageState extends State<PaymentsPage> {
       title: "To'lovlar",
       fab: FloatingActionButton.extended(
           onPressed: () => addPayment(context), icon: const Icon(Icons.add_card), label: const Text("To'lov qilish")),
-      actions: [MonthSwitcher(month: month, onChanged: (m) => setState(() => month = m))],
+      actions: [
+        MonthSwitcher(month: month, onChanged: (m) => setState(() => month = m)),
+        IconButton(
+            tooltip: 'Excelga eksport',
+            icon: const Icon(Icons.file_download_outlined),
+            onPressed: () => exportPayments(context, month)),
+      ],
       child: ListView(padding: const EdgeInsets.fromLTRB(8, 0, 8, 80), children: [
         Card(
           child: Padding(
@@ -768,7 +799,13 @@ class _DebtorsPageState extends State<DebtorsPage> {
     final total = list.fold(0, (a, s) => a - store.balance(s));
     return PageBody(
       title: 'Qarzdorlar',
-      actions: [SearchBox(onChanged: (v) => setState(() => q = v))],
+      actions: [
+        Flexible(child: SearchBox(onChanged: (v) => setState(() => q = v))),
+        IconButton(
+            tooltip: 'Excelga eksport',
+            icon: const Icon(Icons.file_download_outlined),
+            onPressed: () => exportDebtors(context)),
+      ],
       child: ListView(padding: const EdgeInsets.fromLTRB(8, 0, 8, 24), children: [
         Card(
           color: Colors.red.shade50,
@@ -848,7 +885,7 @@ Future<void> editGroup(BuildContext context, Group? g) async {
   final name = TextEditingController(text: g?.name);
   final course = TextEditingController(text: g?.course ?? 'Arab tili');
   final price = TextEditingController(text: g == null ? '' : '${g.price}');
-  final days = TextEditingController(text: g?.days);
+  final weekdays = <int>{...?g?.weekdays};
   final time = TextEditingController(text: g?.time);
   final room = TextEditingController(text: g?.room);
   String teacherId = g?.teacherId ?? '';
@@ -882,9 +919,38 @@ Future<void> editGroup(BuildContext context, Group? g) async {
                 onChanged: (v) => set(() => teacherId = v ?? ''),
               ),
               const SizedBox(height: 12),
-              TextField(controller: days, decoration: const InputDecoration(labelText: 'Kunlar (masalan: Du-Chor-Ju)')),
+              Align(alignment: Alignment.centerLeft, child: Text('Dars kunlari', style: Theme.of(c).textTheme.labelLarge)),
+              const SizedBox(height: 6),
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                for (var i = 1; i <= 7; i++)
+                  FilterChip(
+                    label: Text(uzWeekdaysShort[i - 1]),
+                    selected: weekdays.contains(i),
+                    onSelected: (v) => set(() => v ? weekdays.add(i) : weekdays.remove(i)),
+                  ),
+                ActionChip(label: const Text('Toq (Du-Chor-Ju)'), onPressed: () => set(() => weekdays..clear()..addAll([1, 3, 5]))),
+                ActionChip(label: const Text('Juft (Se-Pay-Sha)'), onPressed: () => set(() => weekdays..clear()..addAll([2, 4, 6]))),
+              ]),
               const SizedBox(height: 12),
-              TextField(controller: time, decoration: const InputDecoration(labelText: 'Vaqt (masalan: 14:00)')),
+              TextField(
+                controller: time,
+                readOnly: true,
+                decoration: const InputDecoration(labelText: 'Dars vaqti', suffixIcon: Icon(Icons.schedule)),
+                onTap: () async {
+                  final parts = time.text.split(':');
+                  final t = await showTimePicker(
+                    context: c,
+                    initialTime: parts.length == 2
+                        ? TimeOfDay(hour: int.tryParse(parts[0]) ?? 14, minute: int.tryParse(parts[1]) ?? 0)
+                        : const TimeOfDay(hour: 14, minute: 0),
+                    builder: (ctx, child) =>
+                        MediaQuery(data: MediaQuery.of(ctx).copyWith(alwaysUse24HourFormat: true), child: child!),
+                  );
+                  if (t != null) {
+                    time.text = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+                  }
+                },
+              ),
               const SizedBox(height: 12),
               TextField(controller: room, decoration: const InputDecoration(labelText: 'Xona')),
             ]),
@@ -905,7 +971,8 @@ Future<void> editGroup(BuildContext context, Group? g) async {
     ..course = course.text.trim()
     ..price = parseMoney(price.text)
     ..teacherId = teacherId
-    ..days = days.text.trim()
+    ..weekdays = (weekdays.toList()..sort())
+    ..days = weekdaysText(weekdays.toList())
     ..time = time.text.trim()
     ..room = room.text.trim();
   if (g == null) store.groups.add(target);
@@ -1050,13 +1117,15 @@ Future<void> editTeacher(BuildContext context, Teacher? t) async {
   final phone = TextEditingController(text: t?.phone ?? '+998 ');
   final note = TextEditingController(text: t?.note);
   final pin = TextEditingController(text: t?.pin);
+  final salary = TextEditingController(text: (t?.salaryValue ?? 0) == 0 ? '' : '${t!.salaryValue}');
+  String salaryType = t?.salaryType ?? 'percent';
   final ok = await showDialog<bool>(
     context: context,
-    builder: (c) => AlertDialog(
+    builder: (c) => StatefulBuilder(builder: (c, set) => AlertDialog(
       title: Text(t == null ? "Yangi o'qituvchi" : "O'qituvchini tahrirlash"),
       content: SizedBox(
         width: 400,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
+        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'Ism familiya *')),
           const SizedBox(height: 12),
           TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Telefon')),
@@ -1070,13 +1139,27 @@ Future<void> editTeacher(BuildContext context, Teacher? t) async {
               decoration: const InputDecoration(
                   labelText: 'Kirish PIN-kodi',
                   helperText: "O'qituvchi o'z telefonida shu PIN bilan kirib davomat qiladi")),
-        ]),
+          const SizedBox(height: 16),
+          Row(children: [
+            const Text('Maosh: '),
+            ChoiceChip(label: const Text('Foiz %'), selected: salaryType == 'percent', onSelected: (_) => set(() => salaryType = 'percent')),
+            const SizedBox(width: 6),
+            ChoiceChip(label: const Text('Belgilangan'), selected: salaryType == 'fixed', onSelected: (_) => set(() => salaryType = 'fixed')),
+          ]),
+          const SizedBox(height: 8),
+          TextField(
+              controller: salary,
+              keyboardType: TextInputType.number,
+              inputFormatters: [_digits],
+              decoration: InputDecoration(
+                  labelText: salaryType == 'percent' ? "Guruhlari to'lovidan foiz (%)" : "Oylik summa (so'm)")),
+        ])),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Bekor qilish')),
         FilledButton(onPressed: () => Navigator.pop(c, name.text.trim().isNotEmpty), child: const Text('Saqlash')),
       ],
-    ),
+    )),
   );
   if (ok != true) return;
   final target = t ?? Teacher(id: newId(), name: '');
@@ -1084,7 +1167,9 @@ Future<void> editTeacher(BuildContext context, Teacher? t) async {
     ..name = name.text.trim()
     ..phone = phone.text.trim() == '+998' ? '' : phone.text.trim()
     ..note = note.text.trim()
-    ..pin = pin.text.trim();
+    ..pin = pin.text.trim()
+    ..salaryType = salaryType
+    ..salaryValue = parseMoney(salary.text);
   if (t == null) store.teachers.add(target);
   await store.save();
 }
@@ -1654,7 +1739,8 @@ class CloudSyncCard extends StatelessWidget {
 }
 
 class SyncIcon extends StatelessWidget {
-  const SyncIcon({super.key});
+  final bool light;
+  const SyncIcon({super.key, this.light = false});
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: cloud,
@@ -1666,7 +1752,9 @@ class SyncIcon extends StatelessWidget {
             icon: cloud.busy
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                 : Icon(cloud.lastError != null ? Icons.cloud_off : Icons.cloud_done,
-                    color: cloud.lastError != null ? Colors.red : Colors.green),
+                    color: cloud.lastError != null
+                        ? (light ? Colors.orangeAccent : Colors.red)
+                        : (light ? Colors.lightGreenAccent : Colors.green)),
           );
         },
       );
