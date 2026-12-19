@@ -425,3 +425,186 @@ Future<void> importStudentsCsv(BuildContext context) async {
     if (context.mounted) toast(context, 'Xato: $e');
   }
 }
+
+// ===================================================== attendance hub + monthly journal
+
+class AttendanceHubPage extends StatefulWidget {
+  const AttendanceHubPage({super.key});
+  @override
+  State<AttendanceHubPage> createState() => _AttendanceHubPageState();
+}
+
+class _AttendanceHubPageState extends State<AttendanceHubPage> {
+  DateTime date = DateTime.now();
+
+  @override
+  Widget build(BuildContext context) {
+    final wd = date.weekday;
+    final dk = dayKey(date);
+    final all = store.groups.where((g) => !g.archived).toList()..sort((a, b) => a.time.compareTo(b.time));
+    final todays = all.where((g) => g.weekdays.contains(wd)).toList();
+    final others = all.where((g) => !g.weekdays.contains(wd)).toList();
+    final isToday = dayKey(DateTime.now()) == dk;
+
+    Widget tile(Group g) {
+      final m = store.attendance['${g.id}|$dk'];
+      final studs = store.studentsOf(g.id).length;
+      final absent = m == null ? 0 : m.values.where((v) => !v).length;
+      return Card(
+        child: ListTile(
+          leading: CircleAvatar(
+            backgroundColor: (m != null ? Colors.green : Colors.grey).withValues(alpha: 0.15),
+            child: Icon(m != null ? Icons.check : Icons.schedule, color: m != null ? Colors.green : Colors.grey),
+          ),
+          title: Text(g.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text([
+            if (g.time.isNotEmpty) g.time,
+            store.teacher(g.teacherId)?.name ?? '',
+            "$studs o'quvchi",
+            m == null ? 'Belgilanmagan' : 'Kelmadi: $absent',
+          ].where((e) => e.isNotEmpty).join('  •  ')),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(
+              tooltip: 'Oylik jurnal',
+              icon: const Icon(Icons.grid_on),
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AttendanceJournalPage(g.id))),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.push(
+                  context, MaterialPageRoute(builder: (_) => AttendancePage(g.id, initialDate: date))),
+              child: Text(m == null ? 'Belgilash' : "O'zgartirish"),
+            ),
+          ]),
+        ),
+      );
+    }
+
+    return PageBody(
+      title: 'Davomat',
+      actions: [
+        IconButton(icon: const Icon(Icons.chevron_left), onPressed: () => setState(() => date = date.subtract(const Duration(days: 1)))),
+        TextButton.icon(
+          icon: const Icon(Icons.calendar_month),
+          label: Text('${isToday ? 'Bugun, ' : ''}${fmtDate(date)} (${uzWeekdaysShort[wd - 1]})'),
+          onPressed: () async {
+            final d = await pickDate(context, date);
+            if (d != null) setState(() => date = d);
+          },
+        ),
+        IconButton(icon: const Icon(Icons.chevron_right), onPressed: () => setState(() => date = date.add(const Duration(days: 1)))),
+      ],
+      child: ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 24), children: [
+        Text('Shu kuni darsi bor guruhlar', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        if (todays.isEmpty)
+          Text("Yo'q. (Guruhlarda dars kunlarini belgilang)", style: TextStyle(color: Theme.of(context).hintColor)),
+        for (final g in todays) tile(g),
+        if (others.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Text('Boshqa guruhlar', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          for (final g in others) tile(g),
+        ],
+      ]),
+    );
+  }
+}
+
+/// Month grid: students x lesson days, ✓ came / ✗ absent.
+class AttendanceJournalPage extends StatefulWidget {
+  final String groupId;
+  const AttendanceJournalPage(this.groupId, {super.key});
+  @override
+  State<AttendanceJournalPage> createState() => _AttendanceJournalPageState();
+}
+
+class _AttendanceJournalPageState extends State<AttendanceJournalPage> {
+  String month = monthKey(DateTime.now());
+
+  @override
+  Widget build(BuildContext context) {
+    final g = store.group(widget.groupId);
+    if (g == null) return const Scaffold(body: Empty('Guruh topilmadi'));
+    final studs = store.studentsOf(g.id);
+    final y = int.parse(month.substring(0, 4)), m = int.parse(month.substring(5));
+    final daysInMonth = DateTime(y, m + 1, 0).day;
+    // columns: lesson days of the group, plus any day that has a record
+    final cols = <int>[
+      for (var d = 1; d <= daysInMonth; d++)
+        if (g.weekdays.contains(DateTime(y, m, d).weekday) ||
+            store.attendance.containsKey('${g.id}|$month-${d.toString().padLeft(2, '0')}'))
+          d,
+    ];
+    final hint = Theme.of(context).hintColor;
+    return Scaffold(
+      appBar: AppBar(title: Text('Jurnal: ${g.name}'), actions: [
+        MonthSwitcher(month: month, onChanged: (v) => setState(() => month = v)),
+        IconButton(
+          tooltip: 'Excelga eksport',
+          icon: const Icon(Icons.file_download_outlined),
+          onPressed: () => exportCsv(context, 'davomat_${g.name}_$month', [
+            "O'quvchi",
+            for (final d in cols) '$d',
+            'Kelmadi',
+          ], [
+            for (final s in studs)
+              [
+                s.name,
+                for (final d in cols)
+                  switch (store.attendance['${g.id}|$month-${d.toString().padLeft(2, '0')}']?[s.id]) {
+                    true => '+',
+                    false => '-',
+                    null => '',
+                  },
+                store.absences(s.id, month: month, groupId: g.id),
+              ],
+          ]),
+        ),
+      ]),
+      body: studs.isEmpty
+          ? const Empty("Guruhda o'quvchi yo'q")
+          : SingleChildScrollView(
+              padding: const EdgeInsets.all(12),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: DataTable(
+                  columnSpacing: 10,
+                  headingRowHeight: 40,
+                  dataRowMinHeight: 36,
+                  dataRowMaxHeight: 40,
+                  columns: [
+                    const DataColumn(label: Text("O'quvchi")),
+                    for (final d in cols)
+                      DataColumn(
+                        label: InkWell(
+                          onTap: () => Navigator.push(context,
+                              MaterialPageRoute(builder: (_) => AttendancePage(g.id, initialDate: DateTime(y, m, d)))),
+                          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                            Text('$d', style: const TextStyle(fontWeight: FontWeight.bold)),
+                            Text(uzWeekdaysShort[DateTime(y, m, d).weekday - 1], style: TextStyle(fontSize: 10, color: hint)),
+                          ]),
+                        ),
+                      ),
+                    const DataColumn(label: Text('Kelmadi'), numeric: true),
+                  ],
+                  rows: [
+                    for (final s in studs)
+                      DataRow(cells: [
+                        DataCell(Text(s.name)),
+                        for (final d in cols)
+                          DataCell(Center(
+                            child: switch (store.attendance['${g.id}|$month-${d.toString().padLeft(2, '0')}']?[s.id]) {
+                              true => const Icon(Icons.check, color: Colors.green, size: 18),
+                              false => const Icon(Icons.close, color: Colors.red, size: 18),
+                              null => Text('·', style: TextStyle(color: hint)),
+                            },
+                          )),
+                        DataCell(Text('${store.absences(s.id, month: month, groupId: g.id)}')),
+                      ]),
+                  ],
+                ),
+              ),
+            ),
+    );
+  }
+}

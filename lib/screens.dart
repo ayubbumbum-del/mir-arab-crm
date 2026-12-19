@@ -1564,13 +1564,14 @@ Future<void> editLead(BuildContext context, Lead? l) async {
 
 class AttendancePage extends StatefulWidget {
   final String groupId;
-  const AttendancePage(this.groupId, {super.key});
+  final DateTime? initialDate;
+  const AttendancePage(this.groupId, {super.key, this.initialDate});
   @override
   State<AttendancePage> createState() => _AttendancePageState();
 }
 
 class _AttendancePageState extends State<AttendancePage> {
-  DateTime date = DateTime.now();
+  late DateTime date = widget.initialDate ?? DateTime.now();
   late Map<String, bool> marks;
 
   String get key => '${widget.groupId}|${dayKey(date)}';

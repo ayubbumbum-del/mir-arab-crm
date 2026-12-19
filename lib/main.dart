@@ -114,6 +114,7 @@ class _HomeShellState extends State<HomeShell> {
     _Dest('Lidlar', Icons.person_search_outlined, Icons.person_search, () => const LeadsPage()),
     _Dest("O'quvchilar", Icons.school_outlined, Icons.school, () => const StudentsPage()),
     _Dest('Guruhlar', Icons.groups_outlined, Icons.groups, () => const GroupsPage()),
+    _Dest('Davomat', Icons.fact_check_outlined, Icons.fact_check, () => const AttendanceHubPage()),
     _Dest('Dars jadvali', Icons.calendar_view_week_outlined, Icons.calendar_view_week, () => const SchedulePage()),
     _Dest("O'qituvchilar", Icons.person_outline, Icons.person, () => const TeachersPage()),
     _Dest("To'lovlar", Icons.payments_outlined, Icons.payments, () => const PaymentsPage()),
@@ -125,8 +126,8 @@ class _HomeShellState extends State<HomeShell> {
   static const sections = [
     _Section('ASOSIY', 0),
     _Section("O'QUV JARAYONI", 1),
-    _Section('MOLIYA', 6),
-    _Section('TIZIM', 9),
+    _Section('MOLIYA', 7),
+    _Section('TIZIM', 10),
   ];
 
   Widget _sidebar(BuildContext context, {VoidCallback? afterTap}) {

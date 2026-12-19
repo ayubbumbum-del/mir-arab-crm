@@ -22,7 +22,7 @@ void main() {
     store.groups.first.weekdays = [DateTime.now().weekday];
     store.groups.first.time = '14:00';
     store.teachers.first.salaryValue = 40;
-    for (final label in ['Lidlar', "O'quvchilar", 'Guruhlar', 'Dars jadvali', "O'qituvchilar", "To'lovlar", 'Qarzdorlar', 'Xarajatlar', 'Sozlamalar', 'Bosh sahifa']) {
+    for (final label in ['Lidlar', "O'quvchilar", 'Guruhlar', 'Davomat', 'Dars jadvali', "O'qituvchilar", "To'lovlar", 'Qarzdorlar', 'Xarajatlar', 'Sozlamalar', 'Bosh sahifa']) {
       await tester.tap(find.text(label).first);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: label);
@@ -30,6 +30,14 @@ void main() {
     await tester.tap(find.text('Qarzdorlar').first);
     await tester.pumpAndSettle();
     expect(find.textContaining('500 000'), findsWidgets); // 2 months * 300k - 100k
+    await tester.tap(find.text('Davomat').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Oylik jurnal').first);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Ali'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Guruhlar').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Arab A1'));
