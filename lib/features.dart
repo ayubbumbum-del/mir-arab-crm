@@ -292,3 +292,136 @@ class SchedulePage extends StatelessWidget {
   }
 }
 
+
+// ===================================================== CSV import
+
+List<List<String>> parseCsv(String text) {
+  if (text.startsWith('\uFEFF')) text = text.substring(1);
+  final firstLine = text.split('\n').first;
+  final sep = ';'.allMatches(firstLine).length >= ','.allMatches(firstLine).length ? ';' : ',';
+  final rows = <List<String>>[];
+  var row = <String>[];
+  final cell = StringBuffer();
+  var inQuotes = false;
+  for (var i = 0; i < text.length; i++) {
+    final ch = text[i];
+    if (inQuotes) {
+      if (ch == '"') {
+        if (i + 1 < text.length && text[i + 1] == '"') {
+          cell.write('"');
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        cell.write(ch);
+      }
+    } else if (ch == '"') {
+      inQuotes = true;
+    } else if (ch == sep) {
+      row.add(cell.toString().trim());
+      cell.clear();
+    } else if (ch == '\n' || ch == '\r') {
+      if (ch == '\r' && i + 1 < text.length && text[i + 1] == '\n') i++;
+      row.add(cell.toString().trim());
+      cell.clear();
+      if (row.any((c) => c.isNotEmpty)) rows.add(row);
+      row = <String>[];
+    } else {
+      cell.write(ch);
+    }
+  }
+  row.add(cell.toString().trim());
+  if (row.any((c) => c.isNotEmpty)) rows.add(row);
+  return rows;
+}
+
+class ImportResult {
+  int added = 0, skipped = 0, groupsCreated = 0;
+  final skippedNames = <String>[];
+}
+
+/// Adds students from CSV rows (first row = header). Existing students (same name) are skipped.
+ImportResult importStudentRows(Store store, List<List<String>> rows, {String? startMonth}) {
+  final res = ImportResult();
+  if (rows.isEmpty) return res;
+  String norm(String s) => s.toLowerCase().replaceAll(RegExp("[’‘`ʻʼ']"), "'").replaceAll(RegExp(r'\s+'), ' ').trim();
+  final header = rows.first.map(norm).toList();
+  int col(List<String> keys) => header.indexWhere((h) => keys.any((k) => h.contains(k)));
+  final cName = col(['ism', 'name', 'f.i.o', 'fio']);
+  final cPhone = col(['telefon', 'phone', 'tel']);
+  final cPhone2 = header.indexWhere((h) => h.contains("qo'shimcha") || h.contains('ota-ona') || h.contains('parent'));
+  final cGroup = col(['guruh', 'group']);
+  final cBirth = col(["tug'ilgan", 'birth']);
+  final cAddr = col(['manzil', 'address']);
+  final cNote = col(['izoh', 'note']);
+  if (cName < 0) throw "Faylda 'Ism' ustuni topilmadi";
+  String at(List<String> r, int c) => (c >= 0 && c < r.length) ? r[c] : '';
+  final month = startMonth ?? monthKey(DateTime.now());
+  final existing = store.students.map((s) => norm(s.name)).toSet();
+  for (final r in rows.skip(1)) {
+    final name = at(r, cName).replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (name.isEmpty) continue;
+    if (existing.contains(norm(name))) {
+      res.skipped++;
+      res.skippedNames.add(name);
+      continue;
+    }
+    existing.add(norm(name));
+    final enrollments = <Enrollment>[];
+    final gname = at(r, cGroup).trim();
+    if (gname.isNotEmpty) {
+      var g = store.groups.where((g) => norm(g.name) == norm(gname)).firstOrNull;
+      if (g == null) {
+        g = Group(id: newId(), name: gname, course: gname.split(RegExp(r'\s+\d')).first);
+        store.groups.add(g);
+        res.groupsCreated++;
+      }
+      enrollments.add(Enrollment(groupId: g.id, start: month));
+    }
+    store.students.add(Student(
+      id: newId(),
+      name: name,
+      phone: at(r, cPhone),
+      parentPhone: at(r, cPhone2),
+      birthDate: at(r, cBirth),
+      address: at(r, cAddr),
+      note: at(r, cNote),
+      enrollments: enrollments,
+    ));
+    res.added++;
+  }
+  return res;
+}
+
+Future<void> importStudentsCsv(BuildContext context) async {
+  try {
+    final files = await FilePicker.pickFiles(dialogTitle: 'CSV faylni tanlang');
+    if (files.isEmpty) return;
+    final bytes = await files.first.xFile.readAsBytes();
+    String text;
+    try {
+      text = utf8.decode(bytes);
+    } catch (_) {
+      text = latin1.decode(bytes);
+    }
+    final rows = parseCsv(text);
+    final res = importStudentRows(store, rows);
+    await store.save();
+    if (!context.mounted) return;
+    await showDialog(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Import tugadi'),
+        content: Text("Qo'shildi: ${res.added} ta o'quvchi\n"
+            "Yangi guruhlar: ${res.groupsCreated} ta\n"
+            "O'tkazib yuborildi (allaqachon bor): ${res.skipped} ta"
+            "${res.skippedNames.isEmpty ? '' : '\n${res.skippedNames.take(10).join('\n')}'}"
+            "${res.groupsCreated > 0 ? "\n\nYangi guruhlarning oylik narxini Guruhlar bo'limida kiriting." : ''}"),
+        actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
+      ),
+    );
+  } catch (e) {
+    if (context.mounted) toast(context, 'Xato: $e');
+  }
+}

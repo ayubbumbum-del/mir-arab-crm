@@ -5,7 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 
-String newId() => DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+int _idSeq = 0;
+String newId() => DateTime.now().microsecondsSinceEpoch.toRadixString(36) + (_idSeq++ % 1296).toRadixString(36).padLeft(2, '0');
 
 String monthKey(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}';
 
@@ -91,7 +92,7 @@ class Enrollment {
 }
 
 class Student {
-  String id, name, phone, parentPhone, note;
+  String id, name, phone, parentPhone, note, birthDate, address;
   DateTime createdAt;
   bool archived;
   List<Enrollment> enrollments;
@@ -101,6 +102,8 @@ class Student {
     this.phone = '',
     this.parentPhone = '',
     this.note = '',
+    this.birthDate = '',
+    this.address = '',
     DateTime? createdAt,
     this.archived = false,
     List<Enrollment>? enrollments,
@@ -108,12 +111,13 @@ class Student {
         enrollments = enrollments ?? [];
   Map<String, dynamic> toJson() => {
         'id': id, 'name': name, 'phone': phone, 'parentPhone': parentPhone, 'note': note,
+        'birthDate': birthDate, 'address': address,
         'createdAt': createdAt.toIso8601String(), 'archived': archived,
         'enrollments': enrollments.map((e) => e.toJson()).toList(),
       };
   factory Student.fromJson(Map j) => Student(
         id: j['id'], name: j['name'] ?? '', phone: j['phone'] ?? '', parentPhone: j['parentPhone'] ?? '',
-        note: j['note'] ?? '', createdAt: DateTime.tryParse(j['createdAt'] ?? '') ?? DateTime.now(),
+        note: j['note'] ?? '', birthDate: j['birthDate'] ?? '', address: j['address'] ?? '', createdAt: DateTime.tryParse(j['createdAt'] ?? '') ?? DateTime.now(),
         archived: j['archived'] ?? false,
         enrollments: ((j['enrollments'] ?? []) as List).map((e) => Enrollment.fromJson(e)).toList(),
       );

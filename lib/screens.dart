@@ -314,6 +314,10 @@ class _StudentsPageState extends State<StudentsPage> {
                 tooltip: 'Excelga eksport',
                 icon: const Icon(Icons.file_download_outlined),
                 onPressed: () => exportStudents(context)),
+            IconButton(
+                tooltip: 'Exceldan import (CSV)',
+                icon: const Icon(Icons.upload_file),
+                onPressed: () => importStudentsCsv(context)),
           ]),
         ),
       ],
@@ -348,6 +352,8 @@ Future<void> editStudent(BuildContext context, Student? s) async {
   final phone = TextEditingController(text: s?.phone ?? '+998 ');
   final parent = TextEditingController(text: s?.parentPhone);
   final note = TextEditingController(text: s?.note);
+  final birth = TextEditingController(text: s?.birthDate);
+  final address = TextEditingController(text: s?.address);
   String groupId = '';
   String start = monthKey(DateTime.now());
   final ok = await showDialog<bool>(
@@ -363,7 +369,11 @@ Future<void> editStudent(BuildContext context, Student? s) async {
               const SizedBox(height: 12),
               TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Telefon')),
               const SizedBox(height: 12),
-              TextField(controller: parent, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Ota-ona telefoni')),
+              TextField(controller: parent, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: "Qo'shimcha / ota-ona telefoni")),
+              const SizedBox(height: 12),
+              TextField(controller: birth, decoration: const InputDecoration(labelText: "Tug'ilgan sana")),
+              const SizedBox(height: 12),
+              TextField(controller: address, decoration: const InputDecoration(labelText: 'Manzil')),
               const SizedBox(height: 12),
               TextField(controller: note, maxLines: 2, decoration: const InputDecoration(labelText: 'Izoh')),
               if (s == null) ...[
@@ -414,6 +424,8 @@ Future<void> editStudent(BuildContext context, Student? s) async {
       phone: ph,
       parentPhone: parent.text.trim(),
       note: note.text.trim(),
+      birthDate: birth.text.trim(),
+      address: address.text.trim(),
       enrollments: groupId.isEmpty ? [] : [Enrollment(groupId: groupId, start: start)],
     ));
   } else {
@@ -421,7 +433,9 @@ Future<void> editStudent(BuildContext context, Student? s) async {
       ..name = name.text.trim()
       ..phone = ph
       ..parentPhone = parent.text.trim()
-      ..note = note.text.trim();
+      ..note = note.text.trim()
+      ..birthDate = birth.text.trim()
+      ..address = address.text.trim();
   }
   await store.save();
 }
@@ -479,7 +493,9 @@ class StudentDetailPage extends StatelessWidget {
                   ]),
                   const SizedBox(height: 8),
                   if (s.phone.isNotEmpty) _info(Icons.phone, s.phone),
-                  if (s.parentPhone.isNotEmpty) _info(Icons.family_restroom, 'Ota-ona: ${s.parentPhone}'),
+                  if (s.parentPhone.isNotEmpty) _info(Icons.family_restroom, "Qo'shimcha tel: ${s.parentPhone}"),
+                  if (s.birthDate.isNotEmpty) _info(Icons.cake_outlined, "Tug'ilgan: ${s.birthDate}"),
+                  if (s.address.isNotEmpty) _info(Icons.home_outlined, s.address),
                   _info(Icons.calendar_today, "Qo'shilgan: ${fmtDate(s.createdAt)}"),
                   _info(Icons.event_busy, 'Qoldirgan darslari: ${store.absences(s.id)}'),
                   if (s.note.isNotEmpty) _info(Icons.notes, s.note),
@@ -1377,6 +1393,13 @@ class SettingsPage extends StatelessWidget {
           onTap: () => _export(context),
         ),
         ListTile(
+          leading: const Icon(Icons.upload_file),
+          title: const Text("O'quvchilarni Exceldan import qilish (CSV)"),
+          subtitle: const Text("Ustunlar: Ism; Telefon; Qo'shimcha telefon; Guruh; Tug'ilgan sana; Manzil; Izoh. "
+              "Bor o'quvchilar takrorlanmaydi, yo'q guruhlar yaratiladi."),
+          onTap: () => importStudentsCsv(context),
+        ),
+        ListTile(
           leading: const Icon(Icons.upload),
           title: const Text('Zaxiradan tiklash'),
           subtitle: const Text("Zaxira faylni ochib, ma'lumotlarni tiklash"),
@@ -1683,11 +1706,23 @@ class CloudSyncCard extends StatelessWidget {
       listenable: cloud,
       builder: (context, _) {
         if (!cloud.configured) {
-          return ListTile(
-            leading: const Icon(Icons.cloud_off),
-            title: const Text('Bulut sinxronlash: ulanmagan'),
-            subtitle: const Text("Telefon va kompyuterdagi ma'lumotlarni avtomatik bir xil qilish uchun ulang"),
-            trailing: FilledButton(onPressed: () => _connect(context), child: const Text('Ulash')),
+          return Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Row(children: [
+                Icon(Icons.cloud_off),
+                SizedBox(width: 12),
+                Expanded(child: Text('Bulut sinxronlash: ulanmagan', style: TextStyle(fontWeight: FontWeight.w600))),
+              ]),
+              const SizedBox(height: 4),
+              const Text("Telefon va kompyuterdagi ma'lumotlarni avtomatik bir xil qilish uchun ulang"),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                    onPressed: () => _connect(context), icon: const Icon(Icons.cloud), label: const Text('Ulash')),
+              ),
+            ]),
           );
         }
         final status = cloud.busy
