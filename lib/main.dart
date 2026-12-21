@@ -4,6 +4,7 @@ import 'auth.dart';
 import 'data.dart';
 import 'features.dart';
 import 'screens.dart';
+import 'mobile.dart';
 import 'sync.dart';
 
 final store = Store();
@@ -248,14 +249,80 @@ class _HomeShellState extends State<HomeShell> {
         if (wide) {
           return Scaffold(body: Row(children: [_sidebar(context), Expanded(child: page)]));
         }
+        // phone: bottom bar with the most used pages, the rest in "Ko'proq"
+        const main = ['Bosh sahifa', "O'quvchilar", 'Davomat', "To'lovlar"];
+        final mainIdx = [for (final l in main) dests.indexWhere((d) => d.label == l)];
+        final sel = mainIdx.indexOf(index);
+        final debtors = store.debtors.length;
         return Scaffold(
-          appBar: AppBar(title: Text(dests[index].label), actions: const [SyncIcon()]),
-          drawer: Drawer(
-            width: 270,
-            backgroundColor: brand,
-            child: Builder(builder: (c) => _sidebar(c, afterTap: () => Navigator.pop(c))),
+          appBar: AppBar(
+            title: Text(dests[index].label),
+            actions: [
+              IconButton(
+                tooltip: "To'lov qabul qilish",
+                icon: const Icon(Icons.add_card),
+                onPressed: () => addPayment(context),
+              ),
+              const SyncIcon(),
+            ],
           ),
           body: page,
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: sel < 0 ? 4 : sel,
+            height: 68,
+            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+            onDestinationSelected: (i) async {
+              if (i < 4) {
+                setState(() => index = mainIdx[i]);
+                return;
+              }
+              final label = await showMoreSheet(
+                context,
+                [
+                  for (var j = 0; j < dests.length; j++)
+                    if (!mainIdx.contains(j))
+                      MoreItem(dests[j].label, dests[j].icon,
+                          badge: dests[j].label == 'Qarzdorlar' && debtors > 0 ? '$debtors' : null),
+                ],
+                footer: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        session.toggleDark();
+                      },
+                      icon: Icon(session.dark ? Icons.light_mode : Icons.dark_mode),
+                      label: Text(session.dark ? "Yorug' rejim" : "Qorong'i rejim"),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        session.logout();
+                      },
+                      icon: const Icon(Icons.logout),
+                      label: const Text('Chiqish'),
+                    ),
+                  ),
+                ],
+              );
+              if (label != null) open(label);
+            },
+            destinations: [
+              for (final i in mainIdx)
+                NavigationDestination(
+                  icon: Icon(dests[i].icon),
+                  selectedIcon: Icon(dests[i].selectedIcon),
+                  label: dests[i].label == 'Bosh sahifa' ? 'Asosiy' : dests[i].label,
+                ),
+              NavigationDestination(
+                icon: Badge(isLabelVisible: debtors > 0, label: Text('$debtors'), child: const Icon(Icons.apps)),
+                label: "Ko'proq",
+              ),
+            ],
+          ),
         );
       },
     );

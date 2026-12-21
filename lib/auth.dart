@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'data.dart';
 import 'main.dart' show store, cloud, HomeShell, brandGold;
+import 'mobile.dart';
 import 'screens.dart';
 
 /// Who is using this device: the admin, or one teacher.
@@ -236,7 +237,11 @@ class TeacherShell extends StatelessWidget {
                     "${store.studentsOf(g.id).length} o'quvchi",
                     store.attendance.containsKey('${g.id}|$today') ? 'Bugun belgilangan ✓' : 'Bugun belgilanmagan',
                   ].join('  •  ')),
-                  trailing: const Icon(Icons.fact_check_outlined),
+                  trailing: IconButton(
+                    tooltip: 'Haftalik jurnal',
+                    icon: const Icon(Icons.table_chart_outlined),
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WeeklyJournalPage(g.id))),
+                  ),
                   onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AttendancePage(g.id))),
                 ),
               ),

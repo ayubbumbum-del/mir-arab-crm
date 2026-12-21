@@ -25,4 +25,18 @@ void main() {
     expect(again.added, 0);
     expect(again.skipped, 51);
   });
+  test('import arab + ona tili csv merges people', () {
+    final store = Store();
+    final tarix = parseCsv(utf8.decode(File('/mnt/project-files/mir-arab-crm/tarix_oquvchilar.csv').readAsBytesSync()));
+    importStudentRows(store, tarix);
+    final rows = parseCsv(utf8.decode(File('/mnt/project-files/mir-arab-crm/arab_ona_tili_oquvchilar.csv').readAsBytesSync()));
+    final r = importStudentRows(store, rows);
+    // ignore: avoid_print
+    print('added ${r.added} enrolled ${r.enrolled} skipped ${r.skipped} groups ${r.groupsCreated} ${r.skippedNames}');
+    expect(r.groupsCreated, 6);
+    expect(r.added + r.enrolled + r.skipped, 87);
+    final again = importStudentRows(store, rows);
+    expect(again.added, 0);
+    expect(again.enrolled, 0);
+  });
 }

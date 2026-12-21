@@ -32,7 +32,9 @@ void main() {
     expect(find.textContaining('500 000'), findsWidgets); // 2 months * 300k - 100k
     await tester.tap(find.text('Davomat').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Oylik jurnal').first);
+    await tester.tap(find.byTooltip('Jurnal').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Oylik jurnal'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('Ali'), findsOneWidget);
@@ -46,6 +48,13 @@ void main() {
     await tester.tap(find.byTooltip('Davomat'));
     await tester.pumpAndSettle();
     expect(find.text('Ali'), findsOneWidget);
+    await tester.tap(find.text('Ali'));
+    await tester.pump();
+    expect(find.text('Kelmadi'), findsOneWidget);
+    await tester.tap(find.byTooltip('Haftalik jurnal'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Ali'), findsOneWidget);
   });
   testWidgets('phone size, dark mode, schedule', (tester) async {
     tester.view.physicalSize = const Size(400, 850);
@@ -55,15 +64,18 @@ void main() {
     await tester.pumpWidget(const MirArabApp());
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await tester.tap(find.byTooltip('Open navigation menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Dars jadvali'));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    await tester.tap(find.byTooltip('Open navigation menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Qarzdorlar'));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
+    expect(find.text("Ko'proq"), findsOneWidget);
+    for (final label in ["O'quvchilar", 'Davomat', "To'lovlar", 'Asosiy']) {
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: label);
+    }
+    for (final label in ['Dars jadvali', 'Qarzdorlar', 'Guruhlar', 'Sozlamalar']) {
+      await tester.tap(find.text("Ko'proq"));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: label);
+    }
   });
 }

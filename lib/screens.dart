@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'auth.dart' show session;
 import 'data.dart';
 import 'features.dart';
+import 'mobile.dart';
 import 'main.dart' show store, cloud;
 import 'sync.dart' show defaultApiKey, defaultDbUrl;
 
@@ -24,20 +25,28 @@ class PageBody extends StatelessWidget {
     final wide = MediaQuery.sizeOf(context).width >= 800;
     return Scaffold(
       floatingActionButton: fab,
-      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(16, wide ? 20 : 12, 16, 8),
-          child: Row(children: [
-            if (wide)
-              Expanded(
-                  child: Text(title,
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800))),
-            if (!wide) const Spacer(),
-            ...actions,
-          ]),
-        ),
-        Expanded(child: child),
-      ]),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, wide ? 20 : 12, 16, 8),
+            child: Row(
+              children: [
+                if (wide)
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                if (!wide) const Spacer(),
+                ...actions,
+              ],
+            ),
+          ),
+          Expanded(child: child),
+        ],
+      ),
     );
   }
 }
@@ -48,12 +57,12 @@ class SearchBox extends StatelessWidget {
   const SearchBox({super.key, required this.onChanged, this.hint = 'Qidirish...'});
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: 260,
-        child: TextField(
-          decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: hint),
-          onChanged: onChanged,
-        ),
-      );
+    width: 260,
+    child: TextField(
+      decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: hint),
+      onChanged: onChanged,
+    ),
+  );
 }
 
 class Empty extends StatelessWidget {
@@ -61,9 +70,15 @@ class Empty extends StatelessWidget {
   const Empty(this.text, {super.key});
   @override
   Widget build(BuildContext context) => Center(
-      child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Text(text, textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).hintColor))));
+    child: Padding(
+      padding: const EdgeInsets.all(32),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: TextStyle(color: Theme.of(context).hintColor),
+      ),
+    ),
+  );
 }
 
 class BalanceChip extends StatelessWidget {
@@ -75,7 +90,10 @@ class BalanceChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
-      child: Text(money(balance), style: TextStyle(color: color, fontWeight: FontWeight.w600)),
+      child: Text(
+        money(balance),
+        style: TextStyle(color: color, fontWeight: FontWeight.w600),
+      ),
     );
   }
 }
@@ -97,11 +115,14 @@ class MonthSwitcher extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        IconButton(icon: const Icon(Icons.chevron_left), onPressed: () => onChanged(_shift(-1))),
-        Text(monthName(month), style: const TextStyle(fontWeight: FontWeight.w600)),
-        IconButton(icon: const Icon(Icons.chevron_right), onPressed: () => onChanged(_shift(1))),
-      ]);
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      IconButton(icon: const Icon(Icons.chevron_left), onPressed: () => onChanged(_shift(-1))),
+      Text(monthName(month), style: const TextStyle(fontWeight: FontWeight.w600)),
+      IconButton(icon: const Icon(Icons.chevron_right), onPressed: () => onChanged(_shift(1))),
+    ],
+  );
 }
 
 Future<bool> confirm(BuildContext context, String text) async =>
@@ -124,8 +145,8 @@ int parseMoney(String s) => int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), '')) ??
 
 final _digits = FilteringTextInputFormatter.digitsOnly;
 
-Future<DateTime?> pickDate(BuildContext context, DateTime initial) => showDatePicker(
-    context: context, initialDate: initial, firstDate: DateTime(2015), lastDate: DateTime(2100));
+Future<DateTime?> pickDate(BuildContext context, DateTime initial) =>
+    showDatePicker(context: context, initialDate: initial, firstDate: DateTime(2015), lastDate: DateTime(2100));
 
 Future<String?> pickMonth(BuildContext context, String initial) async {
   var m = initial;
@@ -145,20 +166,23 @@ Future<String?> pickMonth(BuildContext context, String initial) async {
 }
 
 Future<Student?> pickStudent(BuildContext context) => showDialog<Student>(
-      context: context,
-      builder: (c) {
-        var q = '';
-        return StatefulBuilder(builder: (c, set) {
-          final list = store.students
-              .where((s) => !s.archived && (s.name.toLowerCase().contains(q) || s.phone.contains(q)))
-              .toList()
-            ..sort((a, b) => a.name.compareTo(b.name));
-          return AlertDialog(
-            title: const Text("O'quvchini tanlang"),
-            content: SizedBox(
-              width: 400,
-              height: 420,
-              child: Column(children: [
+  context: context,
+  builder: (c) {
+    var q = '';
+    return StatefulBuilder(
+      builder: (c, set) {
+        final list =
+            store.students
+                .where((s) => !s.archived && (s.name.toLowerCase().contains(q) || s.phone.contains(q)))
+                .toList()
+              ..sort((a, b) => a.name.compareTo(b.name));
+        return AlertDialog(
+          title: const Text("O'quvchini tanlang"),
+          content: SizedBox(
+            width: 400,
+            height: 420,
+            child: Column(
+              children: [
                 TextField(
                   autofocus: true,
                   decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Ism yoki telefon'),
@@ -166,21 +190,26 @@ Future<Student?> pickStudent(BuildContext context) => showDialog<Student>(
                 ),
                 const SizedBox(height: 8),
                 Expanded(
-                  child: ListView(children: [
-                    for (final s in list)
-                      ListTile(
+                  child: ListView(
+                    children: [
+                      for (final s in list)
+                        ListTile(
                           title: Text(s.name),
                           subtitle: Text(s.phone),
                           trailing: BalanceChip(store.balance(s)),
-                          onTap: () => Navigator.pop(c, s)),
-                  ]),
+                          onTap: () => Navigator.pop(c, s),
+                        ),
+                    ],
+                  ),
                 ),
-              ]),
+              ],
             ),
-          );
-        });
+          ),
+        );
       },
     );
+  },
+);
 
 // ===================================================== dashboard
 
@@ -206,59 +235,156 @@ class DashboardPage extends StatelessWidget {
     final recentCard = Card(
       child: Padding(
         padding: const EdgeInsets.all(18),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Text("So'nggi to'lovlar", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-            const Spacer(),
-            TextButton(onPressed: () => onOpen("To'lovlar"), child: const Text('Hammasi')),
-          ]),
-          if (recent.isEmpty) const Empty("Hali to'lovlar yo'q"),
-          for (final p in recent.take(6)) PaymentTile(p),
-        ]),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  "So'nggi to'lovlar",
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const Spacer(),
+                TextButton(onPressed: () => onOpen("To'lovlar"), child: const Text('Hammasi')),
+              ],
+            ),
+            if (recent.isEmpty) const Empty("Hali to'lovlar yo'q"),
+            for (final p in recent.take(6)) PaymentTile(p),
+          ],
+        ),
       ),
     );
 
     return PageBody(
       title: '$greet!',
       actions: [
-        FilledButton.icon(
-          onPressed: () => addPayment(context),
-          icon: const Icon(Icons.add_card),
-          label: const Text("To'lov qabul qilish"),
-        ),
+        if (MediaQuery.sizeOf(context).width >= 900)
+          FilledButton.icon(
+            onPressed: () => addPayment(context),
+            icon: const Icon(Icons.add_card),
+            label: const Text("To'lov qabul qilish"),
+          ),
       ],
-      child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
-        Wrap(spacing: 12, runSpacing: 12, children: [
-          StatCard(label: "Faol o'quvchilar", value: '$active', icon: Icons.school,
-              colors: const [Color(0xFF0B6E5F), Color(0xFF15A085)], onTap: () => onOpen("O'quvchilar")),
-          StatCard(label: 'Guruhlar', value: '$groups', icon: Icons.groups,
-              colors: const [Color(0xFF3949AB), Color(0xFF5C6BC0)], onTap: () => onOpen('Guruhlar')),
-          StatCard(label: 'Faol lidlar', value: '$leads', icon: Icons.person_search,
-              colors: const [Color(0xFF7B1FA2), Color(0xFFAB47BC)], onTap: () => onOpen('Lidlar')),
-          StatCard(label: 'Qarzdorlar (${debtors.length})', value: money(debtSum), icon: Icons.warning_amber,
-              colors: const [Color(0xFFC62828), Color(0xFFEF5350)], onTap: () => onOpen('Qarzdorlar')),
-          StatCard(label: '${monthName(now)} tushum', value: money(income), icon: Icons.trending_up,
-              colors: const [Color(0xFF2E7D32), Color(0xFF66BB6A)], onTap: () => onOpen("To'lovlar")),
-          StatCard(label: '${monthName(now)} xarajat', value: money(expense), icon: Icons.trending_down,
-              colors: const [Color(0xFFB7791F), Color(0xFFE0A93B)], onTap: () => onOpen('Xarajatlar')),
-          StatCard(label: '${monthName(now)} foyda', value: money(income - expense), icon: Icons.account_balance_wallet,
-              colors: const [Color(0xFF00838F), Color(0xFF26C6DA)]),
-        ]),
-        const SizedBox(height: 16),
-        if (wide)
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Expanded(flex: 3, child: IncomeChart()),
-            const SizedBox(width: 12),
-            const Expanded(flex: 2, child: TodayClasses()),
-          ])
-        else ...[
-          const IncomeChart(),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        children: [
+          Row(
+            children: [
+              for (final a in [
+                (Icons.fact_check, 'Davomat', 'Davomat', const Color(0xFF0B6E5F)),
+                (Icons.person_add, "Yangi o'quvchi", '+student', const Color(0xFF3949AB)),
+                (Icons.add_card, "To'lov", '+payment', const Color(0xFF2E7D32)),
+                (Icons.warning_amber, 'Qarzdorlar', 'Qarzdorlar', const Color(0xFFC62828)),
+              ])
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Material(
+                      color: a.$4.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(16),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () => switch (a.$3) {
+                          '+student' => editStudent(context, null),
+                          '+payment' => addPayment(context),
+                          _ => onOpen(a.$3),
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Column(
+                            children: [
+                              Icon(a.$1, color: a.$4, size: 26),
+                              const SizedBox(height: 4),
+                              Text(
+                                a.$2,
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: a.$4),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              StatCard(
+                label: "Faol o'quvchilar",
+                value: '$active',
+                icon: Icons.school,
+                colors: const [Color(0xFF0B6E5F), Color(0xFF15A085)],
+                onTap: () => onOpen("O'quvchilar"),
+              ),
+              StatCard(
+                label: 'Guruhlar',
+                value: '$groups',
+                icon: Icons.groups,
+                colors: const [Color(0xFF3949AB), Color(0xFF5C6BC0)],
+                onTap: () => onOpen('Guruhlar'),
+              ),
+              StatCard(
+                label: 'Faol lidlar',
+                value: '$leads',
+                icon: Icons.person_search,
+                colors: const [Color(0xFF7B1FA2), Color(0xFFAB47BC)],
+                onTap: () => onOpen('Lidlar'),
+              ),
+              StatCard(
+                label: 'Qarzdorlar (${debtors.length})',
+                value: money(debtSum),
+                icon: Icons.warning_amber,
+                colors: const [Color(0xFFC62828), Color(0xFFEF5350)],
+                onTap: () => onOpen('Qarzdorlar'),
+              ),
+              StatCard(
+                label: '${monthName(now)} tushum',
+                value: money(income),
+                icon: Icons.trending_up,
+                colors: const [Color(0xFF2E7D32), Color(0xFF66BB6A)],
+                onTap: () => onOpen("To'lovlar"),
+              ),
+              StatCard(
+                label: '${monthName(now)} xarajat',
+                value: money(expense),
+                icon: Icons.trending_down,
+                colors: const [Color(0xFFB7791F), Color(0xFFE0A93B)],
+                onTap: () => onOpen('Xarajatlar'),
+              ),
+              StatCard(
+                label: '${monthName(now)} foyda',
+                value: money(income - expense),
+                icon: Icons.account_balance_wallet,
+                colors: const [Color(0xFF00838F), Color(0xFF26C6DA)],
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (wide)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Expanded(flex: 3, child: IncomeChart()),
+                const SizedBox(width: 12),
+                const Expanded(flex: 2, child: TodayClasses()),
+              ],
+            )
+          else ...[
+            const IncomeChart(),
+            const SizedBox(height: 8),
+            const TodayClasses(),
+          ],
           const SizedBox(height: 8),
-          const TodayClasses(),
+          recentCard,
         ],
-        const SizedBox(height: 8),
-        recentCard,
-      ]),
+      ),
     );
   }
 }
@@ -283,8 +409,7 @@ class _StudentsPageState extends State<StudentsPage> {
       if (groupFilter.isNotEmpty && !s.enrollments.any((e) => e.groupId == groupFilter && e.end == null)) return false;
       final ql = q.toLowerCase();
       return s.name.toLowerCase().contains(ql) || s.phone.contains(ql) || s.parentPhone.contains(ql);
-    }).toList()
-      ..sort((a, b) => a.name.compareTo(b.name));
+    }).toList()..sort((a, b) => a.name.compareTo(b.name));
 
     return PageBody(
       title: "O'quvchilar (${list.length})",
@@ -295,30 +420,42 @@ class _StudentsPageState extends State<StudentsPage> {
       ),
       actions: [
         Flexible(
-          child: Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            SearchBox(onChanged: (v) => setState(() => q = v)),
-            DropdownButton<String>(
-              value: groupFilter,
-              items: [
-                const DropdownMenuItem(value: '', child: Text('Barcha guruhlar')),
-                for (final g in store.groups.where((g) => !g.archived))
-                  DropdownMenuItem(value: g.id, child: Text(g.name)),
-              ],
-              onChanged: (v) => setState(() => groupFilter = v ?? ''),
-            ),
-            FilterChip(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              SearchBox(onChanged: (v) => setState(() => q = v)),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 190),
+                child: DropdownButton<String>(
+                  isExpanded: true,
+                  value: groupFilter,
+                  items: [
+                    const DropdownMenuItem(value: '', child: Text('Barcha guruhlar')),
+                    for (final g in store.groups.where((g) => !g.archived))
+                      DropdownMenuItem(value: g.id, child: Text(g.name)),
+                  ],
+                  onChanged: (v) => setState(() => groupFilter = v ?? ''),
+                ),
+              ),
+              FilterChip(
                 label: const Text('Arxiv'),
                 selected: showArchived,
-                onSelected: (v) => setState(() => showArchived = v)),
-            IconButton(
+                onSelected: (v) => setState(() => showArchived = v),
+              ),
+              IconButton(
                 tooltip: 'Excelga eksport',
                 icon: const Icon(Icons.file_download_outlined),
-                onPressed: () => exportStudents(context)),
-            IconButton(
+                onPressed: () => exportStudents(context),
+              ),
+              IconButton(
                 tooltip: 'Exceldan import (CSV)',
                 icon: const Icon(Icons.upload_file),
-                onPressed: () => importStudentsCsv(context)),
-          ]),
+                onPressed: () => importStudentsCsv(context),
+              ),
+            ],
+          ),
         ),
       ],
       child: list.isEmpty
@@ -364,53 +501,79 @@ Future<void> editStudent(BuildContext context, Student? s) async {
         content: SizedBox(
           width: 420,
           child: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'Ism familiya *')),
-              const SizedBox(height: 12),
-              TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Telefon')),
-              const SizedBox(height: 12),
-              TextField(controller: parent, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: "Qo'shimcha / ota-ona telefoni")),
-              const SizedBox(height: 12),
-              TextField(controller: birth, decoration: const InputDecoration(labelText: "Tug'ilgan sana")),
-              const SizedBox(height: 12),
-              TextField(controller: address, decoration: const InputDecoration(labelText: 'Manzil')),
-              const SizedBox(height: 12),
-              TextField(controller: note, maxLines: 2, decoration: const InputDecoration(labelText: 'Izoh')),
-              if (s == null) ...[
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: groupId,
-                  decoration: const InputDecoration(labelText: 'Guruhga qo\'shish'),
-                  items: [
-                    const DropdownMenuItem(value: '', child: Text('Hozircha guruhsiz')),
-                    for (final g in store.groups.where((g) => !g.archived))
-                      DropdownMenuItem(value: g.id, child: Text('${g.name} (${money(g.price)})')),
-                  ],
-                  onChanged: (v) => set(() => groupId = v ?? ''),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: name,
+                  autofocus: true,
+                  decoration: const InputDecoration(labelText: 'Ism familiya *'),
                 ),
-                if (groupId.isNotEmpty)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Boshlagan oyi'),
-                    subtitle: Text(monthName(start)),
-                    trailing: const Icon(Icons.edit_calendar),
-                    onTap: () async {
-                      final m = await pickMonth(c, start);
-                      if (m != null) set(() => start = m);
-                    },
+                const SizedBox(height: 12),
+                TextField(
+                  controller: phone,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: 'Telefon'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: parent,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: "Qo'shimcha / ota-ona telefoni"),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: birth,
+                  decoration: const InputDecoration(labelText: "Tug'ilgan sana"),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: address,
+                  decoration: const InputDecoration(labelText: 'Manzil'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: note,
+                  maxLines: 2,
+                  decoration: const InputDecoration(labelText: 'Izoh'),
+                ),
+                if (s == null) ...[
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: groupId,
+                    decoration: const InputDecoration(labelText: 'Guruhga qo\'shish'),
+                    items: [
+                      const DropdownMenuItem(value: '', child: Text('Hozircha guruhsiz')),
+                      for (final g in store.groups.where((g) => !g.archived))
+                        DropdownMenuItem(value: g.id, child: Text('${g.name} (${money(g.price)})')),
+                    ],
+                    onChanged: (v) => set(() => groupId = v ?? ''),
                   ),
+                  if (groupId.isNotEmpty)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Boshlagan oyi'),
+                      subtitle: Text(monthName(start)),
+                      trailing: const Icon(Icons.edit_calendar),
+                      onTap: () async {
+                        final m = await pickMonth(c, start);
+                        if (m != null) set(() => start = m);
+                      },
+                    ),
+                ],
               ],
-            ]),
+            ),
           ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Bekor qilish')),
           FilledButton(
-              onPressed: () {
-                if (name.text.trim().isEmpty) return;
-                Navigator.pop(c, true);
-              },
-              child: const Text('Saqlash')),
+            onPressed: () {
+              if (name.text.trim().isEmpty) return;
+              Navigator.pop(c, true);
+            },
+            child: const Text('Saqlash'),
+          ),
         ],
       ),
     ),
@@ -418,16 +581,18 @@ Future<void> editStudent(BuildContext context, Student? s) async {
   if (ok != true) return;
   final ph = phone.text.trim() == '+998' ? '' : phone.text.trim();
   if (s == null) {
-    store.students.add(Student(
-      id: newId(),
-      name: name.text.trim(),
-      phone: ph,
-      parentPhone: parent.text.trim(),
-      note: note.text.trim(),
-      birthDate: birth.text.trim(),
-      address: address.text.trim(),
-      enrollments: groupId.isEmpty ? [] : [Enrollment(groupId: groupId, start: start)],
-    ));
+    store.students.add(
+      Student(
+        id: newId(),
+        name: name.text.trim(),
+        phone: ph,
+        parentPhone: parent.text.trim(),
+        note: note.text.trim(),
+        birthDate: birth.text.trim(),
+        address: address.text.trim(),
+        enrollments: groupId.isEmpty ? [] : [Enrollment(groupId: groupId, start: start)],
+      ),
+    );
   } else {
     s
       ..name = name.text.trim()
@@ -454,111 +619,157 @@ class StudentDetailPage extends StatelessWidget {
         final pays = store.paymentsOf(s.id);
         final bal = store.balance(s);
         return Scaffold(
-          appBar: AppBar(title: Text(s.name), actions: [
-            IconButton(tooltip: 'Tahrirlash', icon: const Icon(Icons.edit), onPressed: () => editStudent(context, s)),
-            PopupMenuButton<String>(
-              onSelected: (v) async {
-                if (v == 'archive') {
-                  s.archived = !s.archived;
-                  await store.save();
-                } else if (v == 'delete') {
-                  if (await confirm(context, "${s.name} va uning barcha to'lovlari o'chirilsinmi?")) {
-                    store.payments.removeWhere((p) => p.studentId == s.id);
-                    store.students.remove(s);
+          appBar: AppBar(
+            title: Text(s.name),
+            actions: [
+              IconButton(tooltip: 'Tahrirlash', icon: const Icon(Icons.edit), onPressed: () => editStudent(context, s)),
+              PopupMenuButton<String>(
+                onSelected: (v) async {
+                  if (v == 'archive') {
+                    s.archived = !s.archived;
                     await store.save();
-                    if (context.mounted) Navigator.pop(context);
+                  } else if (v == 'delete') {
+                    if (await confirm(context, "${s.name} va uning barcha to'lovlari o'chirilsinmi?")) {
+                      store.payments.removeWhere((p) => p.studentId == s.id);
+                      store.students.remove(s);
+                      await store.save();
+                      if (context.mounted) Navigator.pop(context);
+                    }
                   }
-                }
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem(value: 'archive', child: Text(s.archived ? 'Arxivdan chiqarish' : 'Arxivlash (ketdi)')),
-                const PopupMenuItem(value: 'delete', child: Text("O'chirish")),
-              ],
-            ),
-          ]),
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: 'archive', child: Text(s.archived ? 'Arxivdan chiqarish' : 'Arxivlash (ketdi)')),
+                  const PopupMenuItem(value: 'delete', child: Text("O'chirish")),
+                ],
+              ),
+            ],
+          ),
           floatingActionButton: FloatingActionButton.extended(
             onPressed: () => addPayment(context, student: s),
             icon: const Icon(Icons.add_card),
             label: const Text("To'lov qilish"),
           ),
-          body: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 90), children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    const Text('Balans: ', style: TextStyle(fontSize: 16)),
-                    BalanceChip(bal),
-                    if (s.archived) const Padding(padding: EdgeInsets.only(left: 8), child: Chip(label: Text('Arxivda'))),
-                  ]),
-                  const SizedBox(height: 8),
-                  if (s.phone.isNotEmpty) _info(Icons.phone, s.phone),
-                  if (s.parentPhone.isNotEmpty) _info(Icons.family_restroom, "Qo'shimcha tel: ${s.parentPhone}"),
-                  if (s.birthDate.isNotEmpty) _info(Icons.cake_outlined, "Tug'ilgan: ${s.birthDate}"),
-                  if (s.address.isNotEmpty) _info(Icons.home_outlined, s.address),
-                  _info(Icons.calendar_today, "Qo'shilgan: ${fmtDate(s.createdAt)}"),
-                  _info(Icons.event_busy, 'Qoldirgan darslari: ${store.absences(s.id)}'),
-                  if (s.note.isNotEmpty) _info(Icons.notes, s.note),
-                  _info(Icons.calculate_outlined,
-                      "Jami hisoblangan: ${money(store.charged(s))}   •   To'langan: ${money(store.paid(s))}"),
-                ]),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(children: [
-              Expanded(child: Text('Guruhlar', style: Theme.of(context).textTheme.titleMedium)),
-              TextButton.icon(
-                  onPressed: () => enrollDialog(context, s), icon: const Icon(Icons.add), label: const Text("Guruhga qo'shish")),
-            ]),
-            if (s.enrollments.isEmpty) const Empty("Guruhga qo'shilmagan"),
-            for (final e in s.enrollments)
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+            children: [
               Card(
-                child: ListTile(
-                  title: Text(store.group(e.groupId)?.name ?? "O'chirilgan guruh"),
-                  subtitle: Text(
-                      '${monthName(e.start)} — ${e.end == null ? 'hozirgacha' : monthName(e.end!)}'
-                      '${e.discount > 0 ? '   •   Chegirma: ${money(e.discount)}/oy' : ''}'),
-                  trailing: PopupMenuButton<String>(
-                    onSelected: (v) async {
-                      if (v == 'end') {
-                        final m = await pickMonth(context, monthKey(DateTime.now()));
-                        if (m == null) return;
-                        e.end = m;
-                      } else if (v == 'resume') {
-                        e.end = null;
-                      } else if (v == 'discount') {
-                        final d = await askNumber(context, 'Oylik chegirma (so\'m)', e.discount);
-                        if (d == null) return;
-                        e.discount = d;
-                      } else if (v == 'remove') {
-                        if (!await confirm(context, "Guruhdan butunlay olib tashlansinmi? (hisob-kitobdan ham chiqadi)")) return;
-                        s.enrollments.remove(e);
-                      }
-                      await store.save();
-                    },
-                    itemBuilder: (_) => [
-                      if (e.end == null) const PopupMenuItem(value: 'end', child: Text("Guruhni tark etdi")),
-                      if (e.end != null) const PopupMenuItem(value: 'resume', child: Text('Qayta davom ettirish')),
-                      const PopupMenuItem(value: 'discount', child: Text('Chegirma belgilash')),
-                      const PopupMenuItem(value: 'remove', child: Text("O'chirish")),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Text('Balans: ', style: TextStyle(fontSize: 16)),
+                          BalanceChip(bal),
+                          if (s.archived)
+                            const Padding(
+                              padding: EdgeInsets.only(left: 8),
+                              child: Chip(label: Text('Arxivda')),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      if (s.phone.isNotEmpty) ...[
+                        _info(Icons.phone, s.phone),
+                        Padding(
+                          padding: const EdgeInsets.only(left: 22, bottom: 4),
+                          child: ContactButtons(s.phone, smsText: bal < 0 ? debtSmsText(s) : null),
+                        ),
+                      ],
+                      if (s.parentPhone.isNotEmpty) ...[
+                        _info(Icons.family_restroom, "Qo'shimcha tel: ${s.parentPhone}"),
+                        Padding(
+                          padding: const EdgeInsets.only(left: 22, bottom: 4),
+                          child: ContactButtons(s.parentPhone, smsText: bal < 0 ? debtSmsText(s) : null),
+                        ),
+                      ],
+                      if (s.birthDate.isNotEmpty) _info(Icons.cake_outlined, "Tug'ilgan: ${s.birthDate}"),
+                      if (s.address.isNotEmpty) _info(Icons.home_outlined, s.address),
+                      _info(Icons.calendar_today, "Qo'shilgan: ${fmtDate(s.createdAt)}"),
+                      _info(Icons.event_busy, 'Qoldirgan darslari: ${store.absences(s.id)}'),
+                      if (s.note.isNotEmpty) _info(Icons.notes, s.note),
+                      _info(
+                        Icons.calculate_outlined,
+                        "Jami hisoblangan: ${money(store.charged(s))}   •   To'langan: ${money(store.paid(s))}",
+                      ),
                     ],
                   ),
                 ),
               ),
-            const SizedBox(height: 12),
-            Text("To'lovlar tarixi", style: Theme.of(context).textTheme.titleMedium),
-            if (pays.isEmpty) const Empty("To'lovlar yo'q"),
-            for (final p in pays) PaymentTile(p, showStudent: false),
-          ]),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(child: Text('Guruhlar', style: Theme.of(context).textTheme.titleMedium)),
+                  TextButton.icon(
+                    onPressed: () => enrollDialog(context, s),
+                    icon: const Icon(Icons.add),
+                    label: const Text("Guruhga qo'shish"),
+                  ),
+                ],
+              ),
+              if (s.enrollments.isEmpty) const Empty("Guruhga qo'shilmagan"),
+              for (final e in s.enrollments)
+                Card(
+                  child: ListTile(
+                    title: Text(store.group(e.groupId)?.name ?? "O'chirilgan guruh"),
+                    subtitle: Text(
+                      '${monthName(e.start)} — ${e.end == null ? 'hozirgacha' : monthName(e.end!)}'
+                      '${e.discount > 0 ? '   •   Chegirma: ${money(e.discount)}/oy' : ''}',
+                    ),
+                    trailing: PopupMenuButton<String>(
+                      onSelected: (v) async {
+                        if (v == 'end') {
+                          final m = await pickMonth(context, monthKey(DateTime.now()));
+                          if (m == null) return;
+                          e.end = m;
+                        } else if (v == 'resume') {
+                          e.end = null;
+                        } else if (v == 'discount') {
+                          final d = await askNumber(context, 'Oylik chegirma (so\'m)', e.discount);
+                          if (d == null) return;
+                          e.discount = d;
+                        } else if (v == 'remove') {
+                          if (!await confirm(
+                            context,
+                            "Guruhdan butunlay olib tashlansinmi? (hisob-kitobdan ham chiqadi)",
+                          )) {
+                            return;
+                          }
+                          s.enrollments.remove(e);
+                        }
+                        await store.save();
+                      },
+                      itemBuilder: (_) => [
+                        if (e.end == null) const PopupMenuItem(value: 'end', child: Text("Guruhni tark etdi")),
+                        if (e.end != null) const PopupMenuItem(value: 'resume', child: Text('Qayta davom ettirish')),
+                        const PopupMenuItem(value: 'discount', child: Text('Chegirma belgilash')),
+                        const PopupMenuItem(value: 'remove', child: Text("O'chirish")),
+                      ],
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 12),
+              Text("To'lovlar tarixi", style: Theme.of(context).textTheme.titleMedium),
+              if (pays.isEmpty) const Empty("To'lovlar yo'q"),
+              for (final p in pays) PaymentTile(p, showStudent: false),
+            ],
+          ),
         );
       },
     );
   }
 
   Widget _info(IconData icon, String text) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(children: [Icon(icon, size: 18), const SizedBox(width: 8), Expanded(child: SelectableText(text))]),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(
+      children: [
+        Icon(icon, size: 18),
+        const SizedBox(width: 8),
+        Expanded(child: SelectableText(text)),
+      ],
+    ),
+  );
 }
 
 Future<int?> askNumber(BuildContext context, String label, int initial) async {
@@ -567,11 +778,12 @@ Future<int?> askNumber(BuildContext context, String label, int initial) async {
     context: context,
     builder: (d) => AlertDialog(
       content: TextField(
-          controller: c,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          inputFormatters: [_digits],
-          decoration: InputDecoration(labelText: label)),
+        controller: c,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        inputFormatters: [_digits],
+        decoration: InputDecoration(labelText: label),
+      ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Bekor qilish')),
         FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Saqlash')),
@@ -591,27 +803,30 @@ Future<void> enrollDialog(BuildContext context, Student s, {String? fixedGroup})
         title: Text("${s.name}: guruhga qo'shish"),
         content: SizedBox(
           width: 400,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            DropdownButtonFormField<String>(
-              initialValue: groupId.isEmpty ? null : groupId,
-              decoration: const InputDecoration(labelText: 'Guruh'),
-              items: [
-                for (final g in store.groups.where((g) => !g.archived))
-                  DropdownMenuItem(value: g.id, child: Text('${g.name} (${money(g.price)})')),
-              ],
-              onChanged: (v) => set(() => groupId = v ?? ''),
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Boshlagan oyi'),
-              subtitle: Text(monthName(start)),
-              trailing: const Icon(Icons.edit_calendar),
-              onTap: () async {
-                final m = await pickMonth(c, start);
-                if (m != null) set(() => start = m);
-              },
-            ),
-          ]),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: groupId.isEmpty ? null : groupId,
+                decoration: const InputDecoration(labelText: 'Guruh'),
+                items: [
+                  for (final g in store.groups.where((g) => !g.archived))
+                    DropdownMenuItem(value: g.id, child: Text('${g.name} (${money(g.price)})')),
+                ],
+                onChanged: (v) => set(() => groupId = v ?? ''),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Boshlagan oyi'),
+                subtitle: Text(monthName(start)),
+                trailing: const Icon(Icons.edit_calendar),
+                onTap: () async {
+                  final m = await pickMonth(c, start);
+                  if (m != null) set(() => start = m);
+                },
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Bekor qilish')),
@@ -640,22 +855,25 @@ class PaymentTile extends StatelessWidget {
       leading: const Icon(Icons.payments, color: Colors.green),
       title: Text(showStudent ? (s?.name ?? "O'chirilgan o'quvchi") : money(p.amount)),
       subtitle: Text([fmtDate(p.date), p.method, if (g != null) g.name, if (p.note.isNotEmpty) p.note].join('  •  ')),
-      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (showStudent) Text(money(p.amount), style: const TextStyle(fontWeight: FontWeight.w600)),
-        PopupMenuButton<String>(
-          onSelected: (v) async {
-            if (v == 'edit') addPayment(context, existing: p);
-            if (v == 'delete' && await confirm(context, "To'lov (${money(p.amount)}) o'chirilsinmi?")) {
-              store.payments.remove(p);
-              await store.save();
-            }
-          },
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'edit', child: Text('Tahrirlash')),
-            PopupMenuItem(value: 'delete', child: Text("O'chirish")),
-          ],
-        ),
-      ]),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (showStudent) Text(money(p.amount), style: const TextStyle(fontWeight: FontWeight.w600)),
+          PopupMenuButton<String>(
+            onSelected: (v) async {
+              if (v == 'edit') addPayment(context, existing: p);
+              if (v == 'delete' && await confirm(context, "To'lov (${money(p.amount)}) o'chirilsinmi?")) {
+                store.payments.remove(p);
+                await store.save();
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'edit', child: Text('Tahrirlash')),
+              PopupMenuItem(value: 'delete', child: Text("O'chirish")),
+            ],
+          ),
+        ],
+      ),
       onTap: s == null || !showStudent
           ? null
           : () => Navigator.push(context, MaterialPageRoute(builder: (_) => StudentDetailPage(s.id))),
@@ -669,13 +887,14 @@ Future<void> addPayment(BuildContext context, {Student? student, Payment? existi
   if (s == null || !context.mounted) return;
   final st = s;
   final activeGroups = st.enrollments.map((e) => e.groupId).toSet();
-  String groupId = existing?.groupId ??
-      (st.enrollments.where((e) => e.end == null).firstOrNull?.groupId ?? '');
+  String groupId = existing?.groupId ?? (st.enrollments.where((e) => e.end == null).firstOrNull?.groupId ?? '');
   final debt = -store.balance(st);
   int suggested = 0;
   if (groupId.isNotEmpty) suggested = store.group(groupId)?.price ?? 0;
   if (debt > 0) suggested = debt;
-  final amount = TextEditingController(text: existing != null ? '${existing.amount}' : (suggested > 0 ? '$suggested' : ''));
+  final amount = TextEditingController(
+    text: existing != null ? '${existing.amount}' : (suggested > 0 ? '$suggested' : ''),
+  );
   final note = TextEditingController(text: existing?.note);
   String method = existing?.method ?? 'Naqd';
   DateTime date = existing?.date ?? DateTime.now();
@@ -688,44 +907,56 @@ Future<void> addPayment(BuildContext context, {Student? student, Payment? existi
         content: SizedBox(
           width: 420,
           child: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Align(alignment: Alignment.centerLeft, child: Row(children: [const Text('Joriy balans: '), BalanceChip(store.balance(st))])),
-              const SizedBox(height: 12),
-              TextField(
-                controller: amount,
-                autofocus: true,
-                keyboardType: TextInputType.number,
-                inputFormatters: [_digits],
-                decoration: const InputDecoration(labelText: "Summa (so'm) *"),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: groupId,
-                decoration: const InputDecoration(labelText: 'Guruh'),
-                items: [
-                  const DropdownMenuItem(value: '', child: Text('—')),
-                  for (final gid in activeGroups)
-                    if (store.group(gid) != null) DropdownMenuItem(value: gid, child: Text(store.group(gid)!.name)),
-                ],
-                onChanged: (v) => set(() => groupId = v ?? ''),
-              ),
-              const SizedBox(height: 12),
-              Wrap(spacing: 6, children: [
-                for (final m in payMethods)
-                  ChoiceChip(label: Text(m), selected: method == m, onSelected: (_) => set(() => method = m)),
-              ]),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Sana'),
-                subtitle: Text(fmtDate(date)),
-                trailing: const Icon(Icons.calendar_month),
-                onTap: () async {
-                  final d = await pickDate(c, date);
-                  if (d != null) set(() => date = d);
-                },
-              ),
-              TextField(controller: note, decoration: const InputDecoration(labelText: 'Izoh')),
-            ]),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Row(children: [const Text('Joriy balans: '), BalanceChip(store.balance(st))]),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: amount,
+                  autofocus: true,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [_digits],
+                  decoration: const InputDecoration(labelText: "Summa (so'm) *"),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: groupId,
+                  decoration: const InputDecoration(labelText: 'Guruh'),
+                  items: [
+                    const DropdownMenuItem(value: '', child: Text('—')),
+                    for (final gid in activeGroups)
+                      if (store.group(gid) != null) DropdownMenuItem(value: gid, child: Text(store.group(gid)!.name)),
+                  ],
+                  onChanged: (v) => set(() => groupId = v ?? ''),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    for (final m in payMethods)
+                      ChoiceChip(label: Text(m), selected: method == m, onSelected: (_) => set(() => method = m)),
+                  ],
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Sana'),
+                  subtitle: Text(fmtDate(date)),
+                  trailing: const Icon(Icons.calendar_month),
+                  onTap: () async {
+                    final d = await pickDate(c, date);
+                    if (d != null) set(() => date = d);
+                  },
+                ),
+                TextField(
+                  controller: note,
+                  decoration: const InputDecoration(labelText: 'Izoh'),
+                ),
+              ],
+            ),
           ),
         ),
         actions: [
@@ -744,9 +975,17 @@ Future<void> addPayment(BuildContext context, {Student? student, Payment? existi
       ..date = date
       ..note = note.text.trim();
   } else {
-    store.payments.add(Payment(
-        id: newId(), studentId: st.id, groupId: groupId, amount: parseMoney(amount.text),
-        date: date, method: method, note: note.text.trim()));
+    store.payments.add(
+      Payment(
+        id: newId(),
+        studentId: st.id,
+        groupId: groupId,
+        amount: parseMoney(amount.text),
+        date: date,
+        method: method,
+        note: note.text.trim(),
+      ),
+    );
   }
   await store.save();
   if (context.mounted) toast(context, "To'lov saqlandi: ${money(parseMoney(amount.text))}");
@@ -772,29 +1011,41 @@ class _PaymentsPageState extends State<PaymentsPage> {
     return PageBody(
       title: "To'lovlar",
       fab: FloatingActionButton.extended(
-          onPressed: () => addPayment(context), icon: const Icon(Icons.add_card), label: const Text("To'lov qilish")),
+        onPressed: () => addPayment(context),
+        icon: const Icon(Icons.add_card),
+        label: const Text("To'lov qilish"),
+      ),
       actions: [
         MonthSwitcher(month: month, onChanged: (m) => setState(() => month = m)),
         IconButton(
-            tooltip: 'Excelga eksport',
-            icon: const Icon(Icons.file_download_outlined),
-            onPressed: () => exportPayments(context, month)),
-      ],
-      child: ListView(padding: const EdgeInsets.fromLTRB(8, 0, 8, 80), children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Jami: ${money(total)}  (${list.length} ta)',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-              if (byMethod.isNotEmpty) const SizedBox(height: 6),
-              Wrap(spacing: 16, children: [for (final e in byMethod.entries) Text('${e.key}: ${money(e.value)}')]),
-            ]),
-          ),
+          tooltip: 'Excelga eksport',
+          icon: const Icon(Icons.file_download_outlined),
+          onPressed: () => exportPayments(context, month),
         ),
-        if (list.isEmpty) const Empty("Bu oyda to'lovlar yo'q"),
-        for (final p in list) PaymentTile(p),
-      ]),
+      ],
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(8, 0, 8, 80),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Jami: ${money(total)}  (${list.length} ta)',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                  if (byMethod.isNotEmpty) const SizedBox(height: 6),
+                  Wrap(spacing: 16, children: [for (final e in byMethod.entries) Text('${e.key}: ${money(e.value)}')]),
+                ],
+              ),
+            ),
+          ),
+          if (list.isEmpty) const Empty("Bu oyda to'lovlar yo'q"),
+          for (final p in list) PaymentTile(p),
+        ],
+      ),
     );
   }
 }
@@ -818,38 +1069,77 @@ class _DebtorsPageState extends State<DebtorsPage> {
       actions: [
         Flexible(child: SearchBox(onChanged: (v) => setState(() => q = v))),
         IconButton(
-            tooltip: 'Excelga eksport',
-            icon: const Icon(Icons.file_download_outlined),
-            onPressed: () => exportDebtors(context)),
-      ],
-      child: ListView(padding: const EdgeInsets.fromLTRB(8, 0, 8, 24), children: [
-        Card(
-          color: Colors.red.shade50,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text('${list.length} ta qarzdor, jami qarz: ${money(total)}',
-                style: TextStyle(fontWeight: FontWeight.bold, color: Colors.red.shade800, fontSize: 16)),
-          ),
+          tooltip: 'Excelga eksport',
+          icon: const Icon(Icons.file_download_outlined),
+          onPressed: () => exportDebtors(context),
         ),
-        if (list.isEmpty) const Empty("Qarzdorlar yo'q"),
-        for (final s in list)
-          ListTile(
-            title: Text(s.name),
-            subtitle: Text([
-              s.phone,
-              if (s.parentPhone.isNotEmpty) 'Ota-ona: ${s.parentPhone}',
-              s.enrollments.where((e) => e.end == null).map((e) => store.group(e.groupId)?.name ?? '').join(', '),
-            ].where((e) => e.isNotEmpty).join('  •  ')),
-            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              BalanceChip(store.balance(s)),
-              IconButton(
-                  tooltip: "To'lov qilish",
-                  icon: const Icon(Icons.add_card),
-                  onPressed: () => addPayment(context, student: s)),
-            ]),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => StudentDetailPage(s.id))),
+      ],
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(8, 0, 8, 24),
+        children: [
+          Card(
+            color: Colors.red.shade50,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                '${list.length} ta qarzdor, jami qarz: ${money(total)}',
+                style: TextStyle(fontWeight: FontWeight.bold, color: Colors.red.shade800, fontSize: 16),
+              ),
+            ),
           ),
-      ]),
+          if (list.isEmpty) const Empty("Qarzdorlar yo'q"),
+          for (final s in list)
+            Card(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => StudentDetailPage(s.id))),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 8, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+                          ),
+                          BalanceChip(store.balance(s)),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        [
+                          s.phone,
+                          s.enrollments
+                              .where((e) => e.end == null)
+                              .map((e) => store.group(e.groupId)?.name ?? '')
+                              .join(', '),
+                        ].where((e) => e.isNotEmpty).join('  •  '),
+                        style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          ContactButtons(
+                            s.phone.isNotEmpty ? s.phone : s.parentPhone,
+                            smsText: debtSmsText(s),
+                            compact: true,
+                          ),
+                          const Spacer(),
+                          FilledButton.tonalIcon(
+                            onPressed: () => addPayment(context, student: s),
+                            icon: const Icon(Icons.add_card, size: 18),
+                            label: const Text("To'lov"),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -866,33 +1156,46 @@ class _GroupsPageState extends State<GroupsPage> {
   bool showArchived = false;
   @override
   Widget build(BuildContext context) {
-    final list = store.groups.where((g) => g.archived == showArchived).toList()..sort((a, b) => a.name.compareTo(b.name));
+    final list = store.groups.where((g) => g.archived == showArchived).toList()
+      ..sort((a, b) => a.name.compareTo(b.name));
     return PageBody(
       title: 'Guruhlar',
       fab: FloatingActionButton.extended(
-          onPressed: () => editGroup(context, null), icon: const Icon(Icons.group_add), label: const Text('Yangi guruh')),
+        onPressed: () => editGroup(context, null),
+        icon: const Icon(Icons.group_add),
+        label: const Text('Yangi guruh'),
+      ),
       actions: [
-        FilterChip(label: const Text('Arxiv'), selected: showArchived, onSelected: (v) => setState(() => showArchived = v))
+        FilterChip(
+          label: const Text('Arxiv'),
+          selected: showArchived,
+          onSelected: (v) => setState(() => showArchived = v),
+        ),
       ],
       child: list.isEmpty
           ? const Empty("Guruhlar yo'q. Yangi guruh yarating.")
-          : ListView(padding: const EdgeInsets.fromLTRB(8, 0, 8, 80), children: [
-              for (final g in list)
-                Card(
-                  child: ListTile(
-                    leading: const CircleAvatar(child: Icon(Icons.groups)),
-                    title: Text(g.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: Text([
-                      if (g.course.isNotEmpty) g.course,
-                      if (store.teacher(g.teacherId) != null) store.teacher(g.teacherId)!.name,
-                      if (g.days.isNotEmpty || g.time.isNotEmpty) '${g.days} ${g.time}'.trim(),
-                      '${store.studentsOf(g.id).length} o\'quvchi',
-                    ].join('  •  ')),
-                    trailing: Text(money(g.price)),
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => GroupDetailPage(g.id))),
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 80),
+              children: [
+                for (final g in list)
+                  Card(
+                    child: ListTile(
+                      leading: const CircleAvatar(child: Icon(Icons.groups)),
+                      title: Text(g.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      subtitle: Text(
+                        [
+                          if (g.course.isNotEmpty) g.course,
+                          if (store.teacher(g.teacherId) != null) store.teacher(g.teacherId)!.name,
+                          if (g.days.isNotEmpty || g.time.isNotEmpty) '${g.days} ${g.time}'.trim(),
+                          '${store.studentsOf(g.id).length} o\'quvchi',
+                        ].join('  •  '),
+                      ),
+                      trailing: Text(money(g.price)),
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => GroupDetailPage(g.id))),
+                    ),
                   ),
-                ),
-            ]),
+              ],
+            ),
     );
   }
 }
@@ -914,68 +1217,102 @@ Future<void> editGroup(BuildContext context, Group? g) async {
         content: SizedBox(
           width: 420,
           child: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'Guruh nomi *')),
-              const SizedBox(height: 12),
-              TextField(controller: course, decoration: const InputDecoration(labelText: 'Kurs')),
-              const SizedBox(height: 12),
-              TextField(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: name,
+                  autofocus: true,
+                  decoration: const InputDecoration(labelText: 'Guruh nomi *'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: course,
+                  decoration: const InputDecoration(labelText: 'Kurs'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
                   controller: price,
                   keyboardType: TextInputType.number,
                   inputFormatters: [_digits],
-                  decoration: const InputDecoration(labelText: "Oylik narx (so'm) *")),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: teacherId,
-                decoration: const InputDecoration(labelText: "O'qituvchi"),
-                items: [
-                  const DropdownMenuItem(value: '', child: Text('—')),
-                  for (final t in store.teachers) DropdownMenuItem(value: t.id, child: Text(t.name)),
-                ],
-                onChanged: (v) => set(() => teacherId = v ?? ''),
-              ),
-              const SizedBox(height: 12),
-              Align(alignment: Alignment.centerLeft, child: Text('Dars kunlari', style: Theme.of(c).textTheme.labelLarge)),
-              const SizedBox(height: 6),
-              Wrap(spacing: 6, runSpacing: 6, children: [
-                for (var i = 1; i <= 7; i++)
-                  FilterChip(
-                    label: Text(uzWeekdaysShort[i - 1]),
-                    selected: weekdays.contains(i),
-                    onSelected: (v) => set(() => v ? weekdays.add(i) : weekdays.remove(i)),
-                  ),
-                ActionChip(label: const Text('Toq (Du-Chor-Ju)'), onPressed: () => set(() => weekdays..clear()..addAll([1, 3, 5]))),
-                ActionChip(label: const Text('Juft (Se-Pay-Sha)'), onPressed: () => set(() => weekdays..clear()..addAll([2, 4, 6]))),
-              ]),
-              const SizedBox(height: 12),
-              TextField(
-                controller: time,
-                readOnly: true,
-                decoration: const InputDecoration(labelText: 'Dars vaqti', suffixIcon: Icon(Icons.schedule)),
-                onTap: () async {
-                  final parts = time.text.split(':');
-                  final t = await showTimePicker(
-                    context: c,
-                    initialTime: parts.length == 2
-                        ? TimeOfDay(hour: int.tryParse(parts[0]) ?? 14, minute: int.tryParse(parts[1]) ?? 0)
-                        : const TimeOfDay(hour: 14, minute: 0),
-                    builder: (ctx, child) =>
-                        MediaQuery(data: MediaQuery.of(ctx).copyWith(alwaysUse24HourFormat: true), child: child!),
-                  );
-                  if (t != null) {
-                    time.text = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-                  }
-                },
-              ),
-              const SizedBox(height: 12),
-              TextField(controller: room, decoration: const InputDecoration(labelText: 'Xona')),
-            ]),
+                  decoration: const InputDecoration(labelText: "Oylik narx (so'm) *"),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: teacherId,
+                  decoration: const InputDecoration(labelText: "O'qituvchi"),
+                  items: [
+                    const DropdownMenuItem(value: '', child: Text('—')),
+                    for (final t in store.teachers) DropdownMenuItem(value: t.id, child: Text(t.name)),
+                  ],
+                  onChanged: (v) => set(() => teacherId = v ?? ''),
+                ),
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('Dars kunlari', style: Theme.of(c).textTheme.labelLarge),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (var i = 1; i <= 7; i++)
+                      FilterChip(
+                        label: Text(uzWeekdaysShort[i - 1]),
+                        selected: weekdays.contains(i),
+                        onSelected: (v) => set(() => v ? weekdays.add(i) : weekdays.remove(i)),
+                      ),
+                    ActionChip(
+                      label: const Text('Toq (Du-Chor-Ju)'),
+                      onPressed: () => set(
+                        () => weekdays
+                          ..clear()
+                          ..addAll([1, 3, 5]),
+                      ),
+                    ),
+                    ActionChip(
+                      label: const Text('Juft (Se-Pay-Sha)'),
+                      onPressed: () => set(
+                        () => weekdays
+                          ..clear()
+                          ..addAll([2, 4, 6]),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: time,
+                  readOnly: true,
+                  decoration: const InputDecoration(labelText: 'Dars vaqti', suffixIcon: Icon(Icons.schedule)),
+                  onTap: () async {
+                    final parts = time.text.split(':');
+                    final t = await showTimePicker(
+                      context: c,
+                      initialTime: parts.length == 2
+                          ? TimeOfDay(hour: int.tryParse(parts[0]) ?? 14, minute: int.tryParse(parts[1]) ?? 0)
+                          : const TimeOfDay(hour: 14, minute: 0),
+                      builder: (ctx, child) =>
+                          MediaQuery(data: MediaQuery.of(ctx).copyWith(alwaysUse24HourFormat: true), child: child!),
+                    );
+                    if (t != null) {
+                      time.text = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+                    }
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: room,
+                  decoration: const InputDecoration(labelText: 'Xona'),
+                ),
+              ],
+            ),
           ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Bekor qilish')),
-          FilledButton(
-              onPressed: () => Navigator.pop(c, name.text.trim().isNotEmpty), child: const Text('Saqlash')),
+          FilledButton(onPressed: () => Navigator.pop(c, name.text.trim().isNotEmpty), child: const Text('Saqlash')),
         ],
       ),
     ),
@@ -1011,34 +1348,43 @@ class GroupDetailPage extends StatelessWidget {
             .where((p) => p.groupId == g.id && monthKey(p.date) == month)
             .fold(0, (a, p) => a + p.amount);
         return Scaffold(
-          appBar: AppBar(title: Text(g.name), actions: [
-            IconButton(
+          appBar: AppBar(
+            title: Text(g.name),
+            actions: [
+              IconButton(
                 tooltip: 'Davomat',
                 icon: const Icon(Icons.fact_check_outlined),
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AttendancePage(g.id)))),
-            IconButton(icon: const Icon(Icons.edit), onPressed: () => editGroup(context, g)),
-            PopupMenuButton<String>(
-              onSelected: (v) async {
-                if (v == 'archive') {
-                  g.archived = !g.archived;
-                  await store.save();
-                } else if (v == 'delete') {
-                  if (await confirm(context, "${g.name} guruhi o'chirilsinmi? O'quvchilar o'chmaydi.")) {
-                    for (final s in store.students) {
-                      s.enrollments.removeWhere((e) => e.groupId == g.id);
-                    }
-                    store.groups.remove(g);
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AttendancePage(g.id))),
+              ),
+              IconButton(
+                tooltip: 'Haftalik jurnal',
+                icon: const Icon(Icons.table_chart_outlined),
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WeeklyJournalPage(g.id))),
+              ),
+              IconButton(icon: const Icon(Icons.edit), onPressed: () => editGroup(context, g)),
+              PopupMenuButton<String>(
+                onSelected: (v) async {
+                  if (v == 'archive') {
+                    g.archived = !g.archived;
                     await store.save();
-                    if (context.mounted) Navigator.pop(context);
+                  } else if (v == 'delete') {
+                    if (await confirm(context, "${g.name} guruhi o'chirilsinmi? O'quvchilar o'chmaydi.")) {
+                      for (final s in store.students) {
+                        s.enrollments.removeWhere((e) => e.groupId == g.id);
+                      }
+                      store.groups.remove(g);
+                      await store.save();
+                      if (context.mounted) Navigator.pop(context);
+                    }
                   }
-                }
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem(value: 'archive', child: Text(g.archived ? 'Arxivdan chiqarish' : 'Arxivlash')),
-                const PopupMenuItem(value: 'delete', child: Text("O'chirish")),
-              ],
-            ),
-          ]),
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: 'archive', child: Text(g.archived ? 'Arxivdan chiqarish' : 'Arxivlash')),
+                  const PopupMenuItem(value: 'delete', child: Text("O'chirish")),
+                ],
+              ),
+            ],
+          ),
           floatingActionButton: FloatingActionButton.extended(
             icon: const Icon(Icons.person_add),
             label: const Text("O'quvchi qo'shish"),
@@ -1047,38 +1393,52 @@ class GroupDetailPage extends StatelessWidget {
               if (s != null && context.mounted) await enrollDialog(context, s, fixedGroup: g.id);
             },
           ),
-          body: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 90), children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Wrap(spacing: 24, runSpacing: 8, children: [
-                  Text('Kurs: ${g.course}'),
-                  Text("O'qituvchi: ${store.teacher(g.teacherId)?.name ?? '—'}"),
-                  Text('Narx: ${money(g.price)}/oy'),
-                  Text('Kunlar: ${g.days.isEmpty ? '—' : g.days}  ${g.time}'),
-                  Text('Xona: ${g.room.isEmpty ? '—' : g.room}'),
-                  Text("${monthName(month)} to'landi: ${money(paidThisMonth)}"),
-                ]),
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+            children: [
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Wrap(
+                    spacing: 24,
+                    runSpacing: 8,
+                    children: [
+                      Text('Kurs: ${g.course}'),
+                      Text("O'qituvchi: ${store.teacher(g.teacherId)?.name ?? '—'}"),
+                      Text('Narx: ${money(g.price)}/oy'),
+                      Text('Kunlar: ${g.days.isEmpty ? '—' : g.days}  ${g.time}'),
+                      Text('Xona: ${g.room.isEmpty ? '—' : g.room}'),
+                      Text("${monthName(month)} to'landi: ${money(paidThisMonth)}"),
+                    ],
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            Text("O'quvchilar (${studs.length})", style: Theme.of(context).textTheme.titleMedium),
-            if (studs.isEmpty) const Empty("Guruhda o'quvchi yo'q"),
-            for (final s in studs)
-              ListTile(
-                title: Text(s.name),
-                subtitle: Text([
-                  s.phone,
-                  '${monthName(month)}: ${store.absences(s.id, month: month, groupId: g.id)} marta kelmadi',
-                ].where((e) => e.isNotEmpty).join('  •  ')),
-                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  BalanceChip(store.balance(s)),
-                  IconButton(
-                      icon: const Icon(Icons.add_card), onPressed: () => addPayment(context, student: s)),
-                ]),
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => StudentDetailPage(s.id))),
-              ),
-          ]),
+              const SizedBox(height: 12),
+              Text("O'quvchilar (${studs.length})", style: Theme.of(context).textTheme.titleMedium),
+              if (studs.isEmpty) const Empty("Guruhda o'quvchi yo'q"),
+              for (final s in studs)
+                ListTile(
+                  title: Text(s.name),
+                  subtitle: Text(
+                    [
+                      s.phone,
+                      '${monthName(month)}: ${store.absences(s.id, month: month, groupId: g.id)} marta kelmadi',
+                    ].where((e) => e.isNotEmpty).join('  •  '),
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      BalanceChip(store.balance(s)),
+                      IconButton(
+                        icon: const Icon(Icons.add_card),
+                        onPressed: () => addPayment(context, student: s),
+                      ),
+                    ],
+                  ),
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => StudentDetailPage(s.id))),
+                ),
+            ],
+          ),
         );
       },
     );
@@ -1094,36 +1454,44 @@ class TeachersPage extends StatelessWidget {
     return PageBody(
       title: "O'qituvchilar",
       fab: FloatingActionButton.extended(
-          onPressed: () => editTeacher(context, null), icon: const Icon(Icons.person_add), label: const Text("Yangi o'qituvchi")),
+        onPressed: () => editTeacher(context, null),
+        icon: const Icon(Icons.person_add),
+        label: const Text("Yangi o'qituvchi"),
+      ),
       child: store.teachers.isEmpty
           ? const Empty("O'qituvchilar yo'q")
-          : ListView(padding: const EdgeInsets.fromLTRB(8, 0, 8, 80), children: [
-              for (final t in store.teachers)
-                Card(
-                  child: ListTile(
-                    leading: CircleAvatar(child: Text(t.name.isEmpty ? '?' : t.name[0])),
-                    title: Text(t.name),
-                    subtitle: Text([
-                      t.phone,
-                      store.groups.where((g) => g.teacherId == t.id && !g.archived).map((g) => g.name).join(', '),
-                      t.pin.isEmpty ? "PIN yo'q" : 'PIN bor',
-                    ].where((e) => e.isNotEmpty).join('  •  ')),
-                    trailing: PopupMenuButton<String>(
-                      onSelected: (v) async {
-                        if (v == 'edit') editTeacher(context, t);
-                        if (v == 'delete' && await confirm(context, "${t.name} o'chirilsinmi?")) {
-                          store.teachers.remove(t);
-                          await store.save();
-                        }
-                      },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(value: 'edit', child: Text('Tahrirlash')),
-                        PopupMenuItem(value: 'delete', child: Text("O'chirish")),
-                      ],
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 80),
+              children: [
+                for (final t in store.teachers)
+                  Card(
+                    child: ListTile(
+                      leading: CircleAvatar(child: Text(t.name.isEmpty ? '?' : t.name[0])),
+                      title: Text(t.name),
+                      subtitle: Text(
+                        [
+                          t.phone,
+                          store.groups.where((g) => g.teacherId == t.id && !g.archived).map((g) => g.name).join(', '),
+                          t.pin.isEmpty ? "PIN yo'q" : 'PIN bor',
+                        ].where((e) => e.isNotEmpty).join('  •  '),
+                      ),
+                      trailing: PopupMenuButton<String>(
+                        onSelected: (v) async {
+                          if (v == 'edit') editTeacher(context, t);
+                          if (v == 'delete' && await confirm(context, "${t.name} o'chirilsinmi?")) {
+                            store.teachers.remove(t);
+                            await store.save();
+                          }
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'edit', child: Text('Tahrirlash')),
+                          PopupMenuItem(value: 'delete', child: Text("O'chirish")),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-            ]),
+              ],
+            ),
     );
   }
 }
@@ -1135,31 +1503,51 @@ Future<void> editTeacher(BuildContext context, Teacher? t) async {
   final pin = TextEditingController(text: t?.pin);
   final ok = await showDialog<bool>(
     context: context,
-    builder: (c) => StatefulBuilder(builder: (c, _) => AlertDialog(
-      title: Text(t == null ? "Yangi o'qituvchi" : "O'qituvchini tahrirlash"),
-      content: SizedBox(
-        width: 400,
-        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'Ism familiya *')),
-          const SizedBox(height: 12),
-          TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Telefon')),
-          const SizedBox(height: 12),
-          TextField(controller: note, decoration: const InputDecoration(labelText: 'Izoh')),
-          const SizedBox(height: 12),
-          TextField(
-              controller: pin,
-              keyboardType: TextInputType.number,
-              inputFormatters: [_digits],
-              decoration: const InputDecoration(
-                  labelText: 'Kirish PIN-kodi',
-                  helperText: "O'qituvchi o'z telefonida shu PIN bilan kirib davomat qiladi")),
-        ])),
+    builder: (c) => StatefulBuilder(
+      builder: (c, _) => AlertDialog(
+        title: Text(t == null ? "Yangi o'qituvchi" : "O'qituvchini tahrirlash"),
+        content: SizedBox(
+          width: 400,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: name,
+                  autofocus: true,
+                  decoration: const InputDecoration(labelText: 'Ism familiya *'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: phone,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: 'Telefon'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: note,
+                  decoration: const InputDecoration(labelText: 'Izoh'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: pin,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [_digits],
+                  decoration: const InputDecoration(
+                    labelText: 'Kirish PIN-kodi',
+                    helperText: "O'qituvchi o'z telefonida shu PIN bilan kirib davomat qiladi",
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Bekor qilish')),
+          FilledButton(onPressed: () => Navigator.pop(c, name.text.trim().isNotEmpty), child: const Text('Saqlash')),
+        ],
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Bekor qilish')),
-        FilledButton(onPressed: () => Navigator.pop(c, name.text.trim().isNotEmpty), child: const Text('Saqlash')),
-      ],
-    )),
+    ),
   );
   if (ok != true) return;
   final target = t ?? Teacher(id: newId(), name: '');
@@ -1191,43 +1579,62 @@ class _ExpensesPageState extends State<ExpensesPage> {
     return PageBody(
       title: 'Xarajatlar',
       fab: FloatingActionButton.extended(
-          onPressed: () => editExpense(context, null), icon: const Icon(Icons.add), label: const Text('Xarajat qo\'shish')),
+        onPressed: () => editExpense(context, null),
+        icon: const Icon(Icons.add),
+        label: const Text('Xarajat qo\'shish'),
+      ),
       actions: [MonthSwitcher(month: month, onChanged: (m) => setState(() => month = m))],
-      child: ListView(padding: const EdgeInsets.fromLTRB(8, 0, 8, 80), children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Wrap(spacing: 24, runSpacing: 8, children: [
-              Text('Tushum: ${money(income)}', style: TextStyle(color: Colors.green.shade700, fontWeight: FontWeight.bold)),
-              Text('Xarajat: ${money(total)}', style: TextStyle(color: Colors.orange.shade800, fontWeight: FontWeight.bold)),
-              Text('Foyda: ${money(income - total)}', style: const TextStyle(fontWeight: FontWeight.bold)),
-            ]),
-          ),
-        ),
-        if (list.isEmpty) const Empty("Bu oyda xarajatlar yo'q"),
-        for (final e in list)
-          ListTile(
-            leading: const Icon(Icons.receipt_long, color: Colors.orange),
-            title: Text(e.title.isEmpty ? e.category : e.title),
-            subtitle: Text('${fmtDate(e.date)}  •  ${e.category}'),
-            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text(money(e.amount), style: const TextStyle(fontWeight: FontWeight.w600)),
-              PopupMenuButton<String>(
-                onSelected: (v) async {
-                  if (v == 'edit') editExpense(context, e);
-                  if (v == 'delete' && await confirm(context, "Xarajat o'chirilsinmi?")) {
-                    store.expenses.remove(e);
-                    await store.save();
-                  }
-                },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'edit', child: Text('Tahrirlash')),
-                  PopupMenuItem(value: 'delete', child: Text("O'chirish")),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(8, 0, 8, 80),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Wrap(
+                spacing: 24,
+                runSpacing: 8,
+                children: [
+                  Text(
+                    'Tushum: ${money(income)}',
+                    style: TextStyle(color: Colors.green.shade700, fontWeight: FontWeight.bold),
+                  ),
+                  Text(
+                    'Xarajat: ${money(total)}',
+                    style: TextStyle(color: Colors.orange.shade800, fontWeight: FontWeight.bold),
+                  ),
+                  Text('Foyda: ${money(income - total)}', style: const TextStyle(fontWeight: FontWeight.bold)),
                 ],
               ),
-            ]),
+            ),
           ),
-      ]),
+          if (list.isEmpty) const Empty("Bu oyda xarajatlar yo'q"),
+          for (final e in list)
+            ListTile(
+              leading: const Icon(Icons.receipt_long, color: Colors.orange),
+              title: Text(e.title.isEmpty ? e.category : e.title),
+              subtitle: Text('${fmtDate(e.date)}  •  ${e.category}'),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(money(e.amount), style: const TextStyle(fontWeight: FontWeight.w600)),
+                  PopupMenuButton<String>(
+                    onSelected: (v) async {
+                      if (v == 'edit') editExpense(context, e);
+                      if (v == 'delete' && await confirm(context, "Xarajat o'chirilsinmi?")) {
+                        store.expenses.remove(e);
+                        await store.save();
+                      }
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'edit', child: Text('Tahrirlash')),
+                      PopupMenuItem(value: 'delete', child: Text("O'chirish")),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -1244,30 +1651,45 @@ Future<void> editExpense(BuildContext context, Expense? e) async {
         title: Text(e == null ? 'Yangi xarajat' : 'Xarajatni tahrirlash'),
         content: SizedBox(
           width: 400,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Wrap(spacing: 6, runSpacing: 6, children: [
-              for (final cat in expenseCategories)
-                ChoiceChip(label: Text(cat), selected: category == cat, onSelected: (_) => set(() => category = cat)),
-            ]),
-            const SizedBox(height: 12),
-            TextField(controller: title, decoration: const InputDecoration(labelText: 'Nomi / izoh')),
-            const SizedBox(height: 12),
-            TextField(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final cat in expenseCategories)
+                    ChoiceChip(
+                      label: Text(cat),
+                      selected: category == cat,
+                      onSelected: (_) => set(() => category = cat),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: title,
+                decoration: const InputDecoration(labelText: 'Nomi / izoh'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
                 controller: amount,
                 keyboardType: TextInputType.number,
                 inputFormatters: [_digits],
-                decoration: const InputDecoration(labelText: "Summa (so'm) *")),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Sana'),
-              subtitle: Text(fmtDate(date)),
-              trailing: const Icon(Icons.calendar_month),
-              onTap: () async {
-                final d = await pickDate(c, date);
-                if (d != null) set(() => date = d);
-              },
-            ),
-          ]),
+                decoration: const InputDecoration(labelText: "Summa (so'm) *"),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Sana'),
+                subtitle: Text(fmtDate(date)),
+                trailing: const Icon(Icons.calendar_month),
+                onTap: () async {
+                  final d = await pickDate(c, date);
+                  if (d != null) set(() => date = d);
+                },
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Bekor qilish')),
@@ -1295,7 +1717,8 @@ class SettingsPage extends StatelessWidget {
   Future<void> _export(BuildContext context) async {
     final bytes = Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent(' ').convert(store.toJson())));
     final d = DateTime.now();
-    final name = 'mirarab_backup_${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}.json';
+    final name =
+        'mirarab_backup_${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}.json';
     try {
       final uri = await FilePicker.saveFile(fileName: name, bytes: bytes, mimeType: 'application/json');
       if (uri != null && context.mounted) toast(context, 'Zaxira nusxa saqlandi');
@@ -1325,99 +1748,111 @@ class SettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return PageBody(
       title: 'Sozlamalar',
-      child: ListView(padding: const EdgeInsets.all(8), children: [
-        const CloudSyncCard(),
-        const Divider(),
-        ListTile(
-          leading: const Icon(Icons.lock_outline),
-          title: const Text('Administrator PIN-kodi'),
-          subtitle: Text(store.adminPin.isEmpty
-              ? "O'rnatilmagan: ilovani ochgan har kim admin bo'lib kiradi"
-              : "O'rnatilgan. O'qituvchilar to'lovlarni ko'ra olmaydi."),
-          onTap: () async {
-            final c = TextEditingController();
-            final ok = await showDialog<bool>(
-              context: context,
-              builder: (d) => AlertDialog(
-                title: const Text('Yangi admin PIN-kodi'),
-                content: TextField(
+      child: ListView(
+        padding: const EdgeInsets.all(8),
+        children: [
+          const CloudSyncCard(),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.lock_outline),
+            title: const Text('Administrator PIN-kodi'),
+            subtitle: Text(
+              store.adminPin.isEmpty
+                  ? "O'rnatilmagan: ilovani ochgan har kim admin bo'lib kiradi"
+                  : "O'rnatilgan. O'qituvchilar to'lovlarni ko'ra olmaydi.",
+            ),
+            onTap: () async {
+              final c = TextEditingController();
+              final ok = await showDialog<bool>(
+                context: context,
+                builder: (d) => AlertDialog(
+                  title: const Text('Yangi admin PIN-kodi'),
+                  content: TextField(
                     controller: c,
                     autofocus: true,
                     keyboardType: TextInputType.number,
                     inputFormatters: [_digits],
-                    decoration: const InputDecoration(labelText: "PIN (bo'sh qoldirsangiz o'chadi)")),
-                actions: [
-                  TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Bekor qilish')),
-                  FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Saqlash')),
-                ],
-              ),
-            );
-            if (ok == true) {
-              store.adminPin = c.text.trim();
-              await session.login('admin', withPin: store.adminPin.isNotEmpty);
-              await store.save();
-            }
-          },
-        ),
-        ListTile(
-          leading: const Icon(Icons.logout),
-          title: const Text('Chiqish'),
-          subtitle: const Text("Kirish oynasiga qaytish (o'qituvchi sifatida kirish uchun)"),
-          onTap: session.logout,
-        ),
-        const Divider(),
-        ListTile(
-          leading: const Icon(Icons.business),
-          title: const Text("O'quv markaz nomi"),
-          subtitle: Text(store.centerName),
-          onTap: () async {
-            final c = TextEditingController(text: store.centerName);
-            final ok = await showDialog<bool>(
-              context: context,
-              builder: (d) => AlertDialog(
-                content: TextField(controller: c, autofocus: true),
-                actions: [FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Saqlash'))],
-              ),
-            );
-            if (ok == true && c.text.trim().isNotEmpty) {
-              store.centerName = c.text.trim();
-              await store.save();
-            }
-          },
-        ),
-        const Divider(),
-        ListTile(
-          leading: const Icon(Icons.download),
-          title: const Text('Zaxira nusxa olish (backup)'),
-          subtitle: const Text("Barcha ma'lumotlarni bitta faylga saqlash. Telefon va kompyuter o'rtasida ko'chirish uchun ham."),
-          onTap: () => _export(context),
-        ),
-        ListTile(
-          leading: const Icon(Icons.upload_file),
-          title: const Text("O'quvchilarni Exceldan import qilish (CSV)"),
-          subtitle: const Text("Ustunlar: Ism; Telefon; Qo'shimcha telefon; Guruh; Tug'ilgan sana; Manzil; Izoh. "
-              "Bor o'quvchilar takrorlanmaydi, yo'q guruhlar yaratiladi."),
-          onTap: () => importStudentsCsv(context),
-        ),
-        ListTile(
-          leading: const Icon(Icons.upload),
-          title: const Text('Zaxiradan tiklash'),
-          subtitle: const Text("Zaxira faylni ochib, ma'lumotlarni tiklash"),
-          onTap: () => _import(context),
-        ),
-        const Divider(),
-        ListTile(
-          leading: const Icon(Icons.info_outline),
-          title: const Text("Ma'lumotlar joyi"),
-          subtitle: SelectableText(store.dataPath),
-        ),
-        const ListTile(
-          leading: Icon(Icons.help_outline),
-          title: Text('Qarz qanday hisoblanadi?'),
-          subtitle: Text("Har bir o'quvchi uchun: guruhga qo'shilgan oyidan hozirgi oygacha (shu oy ham) har oy guruh narxi "
-              "(chegirma ayirilgan holda) hisoblanadi. Balans = to'langan − hisoblangan. Manfiy balans = qarz."),
-        ),
-      ]),
+                    decoration: const InputDecoration(labelText: "PIN (bo'sh qoldirsangiz o'chadi)"),
+                  ),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Bekor qilish')),
+                    FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Saqlash')),
+                  ],
+                ),
+              );
+              if (ok == true) {
+                store.adminPin = c.text.trim();
+                await session.login('admin', withPin: store.adminPin.isNotEmpty);
+                await store.save();
+              }
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.logout),
+            title: const Text('Chiqish'),
+            subtitle: const Text("Kirish oynasiga qaytish (o'qituvchi sifatida kirish uchun)"),
+            onTap: session.logout,
+          ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.business),
+            title: const Text("O'quv markaz nomi"),
+            subtitle: Text(store.centerName),
+            onTap: () async {
+              final c = TextEditingController(text: store.centerName);
+              final ok = await showDialog<bool>(
+                context: context,
+                builder: (d) => AlertDialog(
+                  content: TextField(controller: c, autofocus: true),
+                  actions: [FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Saqlash'))],
+                ),
+              );
+              if (ok == true && c.text.trim().isNotEmpty) {
+                store.centerName = c.text.trim();
+                await store.save();
+              }
+            },
+          ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.download),
+            title: const Text('Zaxira nusxa olish (backup)'),
+            subtitle: const Text(
+              "Barcha ma'lumotlarni bitta faylga saqlash. Telefon va kompyuter o'rtasida ko'chirish uchun ham.",
+            ),
+            onTap: () => _export(context),
+          ),
+          ListTile(
+            leading: const Icon(Icons.upload_file),
+            title: const Text("O'quvchilarni Exceldan import qilish (CSV)"),
+            subtitle: const Text(
+              "Ustunlar: Ism; Telefon; Qo'shimcha telefon; Guruh; Tug'ilgan sana; Manzil; Izoh. "
+              "Bor o'quvchilar takrorlanmaydi, yo'q guruhlar yaratiladi.",
+            ),
+            onTap: () => importStudentsCsv(context),
+          ),
+          ListTile(
+            leading: const Icon(Icons.upload),
+            title: const Text('Zaxiradan tiklash'),
+            subtitle: const Text("Zaxira faylni ochib, ma'lumotlarni tiklash"),
+            onTap: () => _import(context),
+          ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.info_outline),
+            title: const Text("Ma'lumotlar joyi"),
+            subtitle: SelectableText(store.dataPath),
+          ),
+          const ListTile(
+            leading: Icon(Icons.help_outline),
+            title: Text('Qarz qanday hisoblanadi?'),
+            subtitle: Text(
+              "Har bir o'quvchi uchun: guruhga qo'shilgan oyidan hozirgi oygacha (shu oy ham) har oy guruh narxi "
+              "(chegirma ayirilgan holda) hisoblanadi. Balans = to'langan − hisoblangan. Manfiy balans = qarz.",
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1439,62 +1874,79 @@ class _LeadsPageState extends State<LeadsPage> {
     return PageBody(
       title: 'Lidlar (yangi qiziquvchilar)',
       fab: FloatingActionButton.extended(
-          onPressed: () => editLead(context, null), icon: const Icon(Icons.person_add), label: const Text('Yangi lid')),
+        onPressed: () => editLead(context, null),
+        icon: const Icon(Icons.person_add),
+        label: const Text('Yangi lid'),
+      ),
       actions: [
         Flexible(
-          child: Wrap(spacing: 6, runSpacing: 6, children: [
-            ChoiceChip(label: const Text('Hammasi'), selected: status.isEmpty, onSelected: (_) => setState(() => status = '')),
-            for (final st in leadStatuses)
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
               ChoiceChip(
+                label: const Text('Hammasi'),
+                selected: status.isEmpty,
+                onSelected: (_) => setState(() => status = ''),
+              ),
+              for (final st in leadStatuses)
+                ChoiceChip(
                   label: Text('$st (${store.leads.where((l) => l.status == st).length})'),
                   selected: status == st,
-                  onSelected: (_) => setState(() => status = st)),
-          ]),
+                  onSelected: (_) => setState(() => status = st),
+                ),
+            ],
+          ),
         ),
       ],
       child: list.isEmpty
           ? const Empty("Lidlar yo'q. Kursga qiziqib qo'ng'iroq qilganlarni shu yerga yozing.")
-          : ListView(padding: const EdgeInsets.fromLTRB(8, 0, 8, 80), children: [
-              for (final l in list)
-                Card(
-                  child: ListTile(
-                    title: Text(l.name),
-                    subtitle: Text([
-                      l.phone,
-                      l.status,
-                      if (store.group(l.groupId) != null) store.group(l.groupId)!.name,
-                      if (l.source.isNotEmpty) l.source,
-                      fmtDate(l.createdAt),
-                      if (l.note.isNotEmpty) l.note,
-                    ].where((e) => e.isNotEmpty).join('  •  ')),
-                    onTap: () => editLead(context, l),
-                    trailing: PopupMenuButton<String>(
-                      onSelected: (v) async {
-                        if (v == 'convert') {
-                          final s = Student(id: newId(), name: l.name, phone: l.phone, note: l.note);
-                          if (l.groupId.isNotEmpty) {
-                            s.enrollments.add(Enrollment(groupId: l.groupId, start: monthKey(DateTime.now())));
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 80),
+              children: [
+                for (final l in list)
+                  Card(
+                    child: ListTile(
+                      title: Text(l.name),
+                      subtitle: Text(
+                        [
+                          l.phone,
+                          l.status,
+                          if (store.group(l.groupId) != null) store.group(l.groupId)!.name,
+                          if (l.source.isNotEmpty) l.source,
+                          fmtDate(l.createdAt),
+                          if (l.note.isNotEmpty) l.note,
+                        ].where((e) => e.isNotEmpty).join('  •  '),
+                      ),
+                      onTap: () => editLead(context, l),
+                      trailing: PopupMenuButton<String>(
+                        onSelected: (v) async {
+                          if (v == 'convert') {
+                            final s = Student(id: newId(), name: l.name, phone: l.phone, note: l.note);
+                            if (l.groupId.isNotEmpty) {
+                              s.enrollments.add(Enrollment(groupId: l.groupId, start: monthKey(DateTime.now())));
+                            }
+                            store.students.add(s);
+                            store.leads.remove(l);
+                            await store.save();
+                            if (context.mounted) {
+                              toast(context, "${l.name} o'quvchilarga qo'shildi");
+                              Navigator.push(context, MaterialPageRoute(builder: (_) => StudentDetailPage(s.id)));
+                            }
+                          } else if (v == 'delete' && await confirm(context, "${l.name} o'chirilsinmi?")) {
+                            store.leads.remove(l);
+                            await store.save();
                           }
-                          store.students.add(s);
-                          store.leads.remove(l);
-                          await store.save();
-                          if (context.mounted) {
-                            toast(context, "${l.name} o'quvchilarga qo'shildi");
-                            Navigator.push(context, MaterialPageRoute(builder: (_) => StudentDetailPage(s.id)));
-                          }
-                        } else if (v == 'delete' && await confirm(context, "${l.name} o'chirilsinmi?")) {
-                          store.leads.remove(l);
-                          await store.save();
-                        }
-                      },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(value: 'convert', child: Text("O'quvchiga aylantirish")),
-                        PopupMenuItem(value: 'delete', child: Text("O'chirish")),
-                      ],
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'convert', child: Text("O'quvchiga aylantirish")),
+                          PopupMenuItem(value: 'delete', child: Text("O'chirish")),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-            ]),
+              ],
+            ),
     );
   }
 }
@@ -1514,30 +1966,53 @@ Future<void> editLead(BuildContext context, Lead? l) async {
         content: SizedBox(
           width: 420,
           child: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'Ism *')),
-              const SizedBox(height: 12),
-              TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Telefon')),
-              const SizedBox(height: 12),
-              Wrap(spacing: 6, runSpacing: 6, children: [
-                for (final st in leadStatuses)
-                  ChoiceChip(label: Text(st), selected: status == st, onSelected: (_) => set(() => status = st)),
-              ]),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: groupId,
-                decoration: const InputDecoration(labelText: 'Qaysi guruhga (sinov darsi)'),
-                items: [
-                  const DropdownMenuItem(value: '', child: Text('—')),
-                  for (final g in store.groups.where((g) => !g.archived)) DropdownMenuItem(value: g.id, child: Text(g.name)),
-                ],
-                onChanged: (v) => set(() => groupId = v ?? ''),
-              ),
-              const SizedBox(height: 12),
-              TextField(controller: source, decoration: const InputDecoration(labelText: 'Qayerdan bildi (Instagram, Telegram, tanish...)')),
-              const SizedBox(height: 12),
-              TextField(controller: note, maxLines: 2, decoration: const InputDecoration(labelText: 'Izoh')),
-            ]),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: name,
+                  autofocus: true,
+                  decoration: const InputDecoration(labelText: 'Ism *'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: phone,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: 'Telefon'),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final st in leadStatuses)
+                      ChoiceChip(label: Text(st), selected: status == st, onSelected: (_) => set(() => status = st)),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: groupId,
+                  decoration: const InputDecoration(labelText: 'Qaysi guruhga (sinov darsi)'),
+                  items: [
+                    const DropdownMenuItem(value: '', child: Text('—')),
+                    for (final g in store.groups.where((g) => !g.archived))
+                      DropdownMenuItem(value: g.id, child: Text(g.name)),
+                  ],
+                  onChanged: (v) => set(() => groupId = v ?? ''),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: source,
+                  decoration: const InputDecoration(labelText: 'Qayerdan bildi (Instagram, Telegram, tanish...)'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: note,
+                  maxLines: 2,
+                  decoration: const InputDecoration(labelText: 'Izoh'),
+                ),
+              ],
+            ),
           ),
         ),
         actions: [
@@ -1586,52 +2061,177 @@ class _AttendancePageState extends State<AttendancePage> {
     marks = Map.of(store.attendance[key] ?? {});
   }
 
+  void _setDate(DateTime d) => setState(() {
+    date = d;
+    _load();
+  });
+
   @override
   Widget build(BuildContext context) {
     final g = store.group(widget.groupId);
-    final studs = store.studentsOf(widget.groupId);
+    final studs = store.studentsOf(widget.groupId)..sort((a, b) => a.name.compareTo(b.name));
     final saved = store.attendance.containsKey(key);
+    final came = studs.where((s) => marks[s.id] ?? true).length;
+    final lessonDay = g == null || g.weekdays.isEmpty || g.weekdays.contains(date.weekday);
     return Scaffold(
-      appBar: AppBar(title: Text('Davomat: ${g?.name ?? ''}')),
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.save),
-        label: const Text('Saqlash'),
-        onPressed: () async {
-          store.attendance[key] = {for (final s in studs) s.id: marks[s.id] ?? true};
-          await store.save();
-          if (context.mounted) {
-            toast(context, 'Davomat saqlandi');
-            setState(() {});
-          }
-        },
-      ),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 90), children: [
-        ListTile(
-          leading: const Icon(Icons.calendar_month),
-          title: Text(fmtDate(date)),
-          subtitle: Text(saved ? 'Saqlangan' : 'Hali belgilanmagan'),
-          trailing: const Icon(Icons.edit_calendar),
-          onTap: () async {
-            final d = await pickDate(context, date);
-            if (d != null) {
-              setState(() {
-                date = d;
-                _load();
-              });
-            }
-          },
-        ),
-        const Divider(),
-        if (studs.isEmpty) const Empty("Guruhda o'quvchi yo'q"),
-        for (final s in studs)
-          CheckboxListTile(
-            title: Text(s.name),
-            subtitle: Text((marks[s.id] ?? true) ? 'Keldi' : 'Kelmadi',
-                style: TextStyle(color: (marks[s.id] ?? true) ? Colors.green.shade700 : Colors.red.shade700)),
-            value: marks[s.id] ?? true,
-            onChanged: (v) => setState(() => marks[s.id] = v ?? true),
+      appBar: AppBar(
+        title: Text(g?.name ?? 'Davomat'),
+        actions: [
+          IconButton(
+            tooltip: 'Haftalik jurnal',
+            icon: const Icon(Icons.table_chart_outlined),
+            onPressed: () =>
+                Navigator.push(context, MaterialPageRoute(builder: (_) => WeeklyJournalPage(widget.groupId))),
           ),
-      ]),
+        ],
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(54),
+              textStyle: const TextStyle(fontSize: 17),
+            ),
+            icon: const Icon(Icons.save),
+            label: Text('Saqlash  ($came / ${studs.length} keldi)'),
+            onPressed: studs.isEmpty
+                ? null
+                : () async {
+                    store.attendance[key] = {for (final s in studs) s.id: marks[s.id] ?? true};
+                    await store.save();
+                    if (context.mounted) {
+                      toast(context, 'Davomat saqlandi');
+                      setState(() {});
+                    }
+                  },
+          ),
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  IconButton(
+                    onPressed: () => _setDate(date.subtract(const Duration(days: 1))),
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () async {
+                        final d = await pickDate(context, date);
+                        if (d != null) _setDate(d);
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Column(
+                          children: [
+                            Text(
+                              '${uzWeekdays[date.weekday - 1]}, ${fmtDate(date)}',
+                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                            ),
+                            Text(
+                              saved ? 'Saqlangan' : (lessonDay ? 'Hali belgilanmagan' : "Bu kuni dars yo'q"),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: saved ? Colors.green.shade700 : Theme.of(context).hintColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => _setDate(date.add(const Duration(days: 1))),
+                    icon: const Icon(Icons.chevron_right),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              _count(context, 'Keldi', came, Colors.green),
+              const SizedBox(width: 8),
+              _count(context, 'Kelmadi', studs.length - came, Colors.red),
+              const Spacer(),
+              TextButton.icon(
+                onPressed: () => setState(() {
+                  for (final s in studs) {
+                    marks[s.id] = true;
+                  }
+                }),
+                icon: const Icon(Icons.done_all),
+                label: const Text('Hammasi keldi'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          if (studs.isEmpty) const Empty("Guruhda o'quvchi yo'q"),
+          for (var i = 0; i < studs.length; i++) _row(i + 1, studs[i]),
+        ],
+      ),
+    );
+  }
+
+  Widget _count(BuildContext context, String label, int n, Color c) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+    child: Text(
+      '$label: $n',
+      style: TextStyle(color: c, fontWeight: FontWeight.w700),
+    ),
+  );
+
+  Widget _row(int n, Student s) {
+    final ok = marks[s.id] ?? true;
+    final c = ok ? Colors.green : Colors.red;
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 3),
+      color: ok ? null : Colors.red.withValues(alpha: 0.08),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => setState(() => marks[s.id] = !ok),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 28,
+                child: Text('$n.', style: TextStyle(color: Theme.of(context).hintColor)),
+              ),
+              Expanded(
+                child: Text(s.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+              ),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                constraints: const BoxConstraints(minWidth: 96),
+                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                decoration: BoxDecoration(color: c.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(20)),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(ok ? Icons.check_circle : Icons.cancel, color: c.shade700, size: 18),
+                    const SizedBox(width: 4),
+                    Text(
+                      ok ? 'Keldi' : 'Kelmadi',
+                      style: TextStyle(color: c.shade700, fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1657,17 +2257,28 @@ class CloudSyncCard extends StatelessWidget {
           content: SizedBox(
             width: 460,
             child: SingleChildScrollView(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Text("Bulut email va parolini kiriting. Barcha qurilmalarda bir xil."),
-                const SizedBox(height: 12),
-                TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email')),
-                const SizedBox(height: 12),
-                TextField(controller: pass, obscureText: true, decoration: const InputDecoration(labelText: 'Parol')),
-                if (error != null) ...[
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text("Bulut email va parolini kiriting. Barcha qurilmalarda bir xil."),
                   const SizedBox(height: 12),
-                  Text(error!, style: const TextStyle(color: Colors.red)),
+                  TextField(
+                    controller: email,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(labelText: 'Email'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: pass,
+                    obscureText: true,
+                    decoration: const InputDecoration(labelText: 'Parol'),
+                  ),
+                  if (error != null) ...[
+                    const SizedBox(height: 12),
+                    Text(error!, style: const TextStyle(color: Colors.red)),
+                  ],
                 ],
-              ]),
+              ),
             ),
           ),
           actions: [
@@ -1709,47 +2320,66 @@ class CloudSyncCard extends StatelessWidget {
         if (!cloud.configured) {
           return Padding(
             padding: const EdgeInsets.all(12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Row(children: [
-                Icon(Icons.cloud_off),
-                SizedBox(width: 12),
-                Expanded(child: Text('Bulut sinxronlash: ulanmagan', style: TextStyle(fontWeight: FontWeight.w600))),
-              ]),
-              const SizedBox(height: 4),
-              const Text("Telefon va kompyuterdagi ma'lumotlarni avtomatik bir xil qilish uchun ulang"),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                    onPressed: () => _connect(context), icon: const Icon(Icons.cloud), label: const Text('Ulash')),
-              ),
-            ]),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.cloud_off),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Text('Bulut sinxronlash: ulanmagan', style: TextStyle(fontWeight: FontWeight.w600)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                const Text("Telefon va kompyuterdagi ma'lumotlarni avtomatik bir xil qilish uchun ulang"),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () => _connect(context),
+                    icon: const Icon(Icons.cloud),
+                    label: const Text('Ulash'),
+                  ),
+                ),
+              ],
+            ),
           );
         }
         final status = cloud.busy
             ? 'Sinxronlanmoqda...'
             : cloud.lastError != null
-                ? 'Xato: ${cloud.lastError}'
-                : cloud.lastSync != null
-                    ? "Oxirgi sinxronlash: ${cloud.lastSync!.hour.toString().padLeft(2, '0')}:${cloud.lastSync!.minute.toString().padLeft(2, '0')}"
-                    : 'Kutilmoqda...';
+            ? 'Xato: ${cloud.lastError}'
+            : cloud.lastSync != null
+            ? "Oxirgi sinxronlash: ${cloud.lastSync!.hour.toString().padLeft(2, '0')}:${cloud.lastSync!.minute.toString().padLeft(2, '0')}"
+            : 'Kutilmoqda...';
         return ListTile(
-          leading: Icon(cloud.lastError != null ? Icons.cloud_off : Icons.cloud_done,
-              color: cloud.lastError != null ? Colors.red : Colors.green),
+          leading: Icon(
+            cloud.lastError != null ? Icons.cloud_off : Icons.cloud_done,
+            color: cloud.lastError != null ? Colors.red : Colors.green,
+          ),
           title: Text('Bulut sinxronlash: ${cloud.email}'),
           subtitle: Text(status),
-          trailing: Wrap(spacing: 4, children: [
-            IconButton(tooltip: 'Hozir sinxronlash', icon: const Icon(Icons.sync), onPressed: cloud.busy ? null : cloud.sync),
-            IconButton(
-              tooltip: 'Uzish',
-              icon: const Icon(Icons.link_off),
-              onPressed: () async {
-                if (await confirm(context, "Bulutdan uzilsinmi? Bu qurilmadagi ma'lumotlar o'chmaydi.")) {
-                  await cloud.disconnect();
-                }
-              },
-            ),
-          ]),
+          trailing: Wrap(
+            spacing: 4,
+            children: [
+              IconButton(
+                tooltip: 'Hozir sinxronlash',
+                icon: const Icon(Icons.sync),
+                onPressed: cloud.busy ? null : cloud.sync,
+              ),
+              IconButton(
+                tooltip: 'Uzish',
+                icon: const Icon(Icons.link_off),
+                onPressed: () async {
+                  if (await confirm(context, "Bulutdan uzilsinmi? Bu qurilmadagi ma'lumotlar o'chmaydi.")) {
+                    await cloud.disconnect();
+                  }
+                },
+              ),
+            ],
+          ),
         );
       },
     );
@@ -1761,19 +2391,21 @@ class SyncIcon extends StatelessWidget {
   const SyncIcon({super.key, this.light = false});
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: cloud,
-        builder: (context, _) {
-          if (!cloud.configured) return const SizedBox.shrink();
-          return IconButton(
-            tooltip: cloud.lastError ?? 'Sinxronlash',
-            onPressed: cloud.busy ? null : cloud.sync,
-            icon: cloud.busy
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                : Icon(cloud.lastError != null ? Icons.cloud_off : Icons.cloud_done,
-                    color: cloud.lastError != null
-                        ? (light ? Colors.orangeAccent : Colors.red)
-                        : (light ? Colors.lightGreenAccent : Colors.green)),
-          );
-        },
+    listenable: cloud,
+    builder: (context, _) {
+      if (!cloud.configured) return const SizedBox.shrink();
+      return IconButton(
+        tooltip: cloud.lastError ?? 'Sinxronlash',
+        onPressed: cloud.busy ? null : cloud.sync,
+        icon: cloud.busy
+            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+            : Icon(
+                cloud.lastError != null ? Icons.cloud_off : Icons.cloud_done,
+                color: cloud.lastError != null
+                    ? (light ? Colors.orangeAccent : Colors.red)
+                    : (light ? Colors.lightGreenAccent : Colors.green),
+              ),
       );
+    },
+  );
 }
