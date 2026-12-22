@@ -1327,28 +1327,22 @@ class _GroupsPageState extends State<GroupsPage> {
       child: list.isEmpty
           ? const Empty("Guruhlar yo'q. Yangi guruh yarating.")
           : ListView(
-              padding: const EdgeInsets.fromLTRB(8, 0, 8, 80),
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 90),
               children: [
-                for (final g in list)
-                  Card(
-                    child: ListTile(
-                      leading: const CircleAvatar(child: Icon(Icons.groups)),
-                      title: Text(g.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                      subtitle: Text(
-                        [
-                          if (g.course.isNotEmpty) g.course,
-                          if (store.teacher(g.teacherId) != null) store.teacher(g.teacherId)!.name,
-                          if (g.days.isNotEmpty || g.time.isNotEmpty) '${g.days} ${g.time}'.trim(),
-                          '${store.studentsOf(g.id).length} o\'quvchi',
-                        ].join('  •  '),
-                      ),
-                      trailing: Text(money(g.price)),
+                TileGrid(children: [
+                  for (final g in list)
+                    GroupTile(
+                      g,
+                      lines: [
+                        [if (g.days.isNotEmpty) g.days, if (g.time.isNotEmpty) g.time].join(' '),
+                        store.teacher(g.teacherId)?.name ?? '',
+                      ],
+                      badge: "${store.studentsOf(g.id).length} o'quvchi • ${g.price == 0 ? "narx yo'q" : money(g.price)}",
                       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => GroupDetailPage(g.id))),
                     ),
-                  ),
+                ]),
               ],
-            ),
-    );
+            )    );
   }
 }
 

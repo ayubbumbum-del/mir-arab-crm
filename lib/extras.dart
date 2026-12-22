@@ -455,3 +455,112 @@ class QuickActions extends StatelessWidget {
     );
   }
 }
+
+// ===================================================== square group tiles
+
+Color courseColor(String course) {
+  const colors = [
+    Color(0xFF0B6E5F), Color(0xFF3949AB), Color(0xFFB7791F), Color(0xFF8E24AA),
+    Color(0xFF00838F), Color(0xFFD84315), Color(0xFF2E7D32), Color(0xFFAD1457),
+  ];
+  final c = course.toLowerCase();
+  if (c.contains('arab')) return colors[0];
+  if (c.contains('tarix')) return colors[1];
+  if (c.contains('ona')) return colors[2];
+  return colors[c.codeUnits.fold(0, (a, b) => a + b) % colors.length];
+}
+
+/// Grid of square tiles: 2 per row on phones, more on wide screens.
+class TileGrid extends StatelessWidget {
+  final List<Widget> children;
+  const TileGrid({super.key, required this.children});
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (c, box) => GridView.count(
+          crossAxisCount: (box.maxWidth / 200).floor().clamp(2, 8),
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 1,
+          children: children,
+        ),
+      );
+}
+
+class GroupTile extends StatelessWidget {
+  final Group g;
+  final List<String> lines;
+  final String? badge;
+  final Color? badgeColor;
+  final VoidCallback onTap;
+  final Widget? corner;
+  const GroupTile(this.g,
+      {super.key, required this.lines, required this.onTap, this.badge, this.badgeColor, this.corner});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = courseColor(g.course.isEmpty ? g.name : g.course);
+    final num = RegExp(r'\d+').firstMatch(g.name)?.group(0);
+    return Material(
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      color: Theme.of(context).cardTheme.color,
+      child: InkWell(
+        onTap: onTap,
+        child: Ink(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: c.withValues(alpha: 0.25)),
+            gradient: LinearGradient(
+              colors: [c.withValues(alpha: 0.16), c.withValues(alpha: 0.03)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 6, 12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(13)),
+                  child: num != null
+                      ? Text(num, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800))
+                      : const Icon(Icons.groups, color: Colors.white),
+                ),
+                const Spacer(),
+                ?corner,
+              ]),
+              const Spacer(),
+              Text(g.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, height: 1.15)),
+              const SizedBox(height: 3),
+              for (final l in lines.where((l) => l.isNotEmpty).take(2))
+                Text(l,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
+              if (badge != null) ...[
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                      color: (badgeColor ?? c).withValues(alpha: 0.15), borderRadius: BorderRadius.circular(10)),
+                  child: Text(badge!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: badgeColor ?? c)),
+                ),
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}

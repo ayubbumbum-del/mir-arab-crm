@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'data.dart';
 import 'main.dart' show store, brand, brandGold;
+import 'extras.dart';
 import 'mobile.dart';
 import 'screens.dart';
 
@@ -582,35 +583,26 @@ class _AttendanceHubPageState extends State<AttendanceHubPage> {
       final m = store.attendance['${g.id}|$dk'];
       final studs = store.studentsOf(g.id).length;
       final absent = m == null ? 0 : m.values.where((v) => !v).length;
-      return Card(
-        child: ListTile(
-          leading: CircleAvatar(
-            backgroundColor: (m != null ? Colors.green : Colors.grey).withValues(alpha: 0.15),
-            child: Icon(m != null ? Icons.check : Icons.schedule, color: m != null ? Colors.green : Colors.grey),
+      return GroupTile(
+        g,
+        lines: [
+          [if (g.time.isNotEmpty) g.time, "$studs o'quvchi"].join('  •  '),
+          store.teacher(g.teacherId)?.name ?? '',
+        ],
+        badge: m == null ? 'Belgilanmagan' : (absent == 0 ? 'Hammasi keldi ✓' : 'Kelmadi: $absent'),
+        badgeColor: m == null ? Colors.grey.shade700 : (absent == 0 ? Colors.green.shade700 : Colors.red.shade700),
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AttendancePage(g.id, initialDate: date))),
+        corner: PopupMenuButton<String>(
+          tooltip: 'Jurnal',
+          icon: const Icon(Icons.table_chart_outlined, size: 22),
+          onSelected: (v) => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => v == 'week' ? WeeklyJournalPage(g.id) : AttendanceJournalPage(g.id)),
           ),
-          title: Text(g.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Text(
-            [
-              if (g.time.isNotEmpty) g.time,
-              store.teacher(g.teacherId)?.name ?? '',
-              "$studs o'quvchi",
-              m == null ? 'Belgilanmagan' : 'Kelmadi: $absent',
-            ].where((e) => e.isNotEmpty).join('  •  '),
-          ),
-          onTap: () =>
-              Navigator.push(context, MaterialPageRoute(builder: (_) => AttendancePage(g.id, initialDate: date))),
-          trailing: PopupMenuButton<String>(
-            tooltip: 'Jurnal',
-            icon: const Icon(Icons.table_chart_outlined),
-            onSelected: (v) => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => v == 'week' ? WeeklyJournalPage(g.id) : AttendanceJournalPage(g.id)),
-            ),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'week', child: Text('Haftalik jurnal (chop etish)')),
-              PopupMenuItem(value: 'month', child: Text('Oylik jurnal')),
-            ],
-          ),
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'week', child: Text('Haftalik jurnal (chop etish)')),
+            PopupMenuItem(value: 'month', child: Text('Oylik jurnal')),
+          ],
         ),
       );
     }
@@ -650,7 +642,7 @@ class _AttendanceHubPageState extends State<AttendanceHubPage> {
           const SizedBox(height: 6),
           if (todays.isEmpty)
             Text("Yo'q. (Guruhlarda dars kunlarini belgilang)", style: TextStyle(color: Theme.of(context).hintColor)),
-          for (final g in todays) tile(g),
+          TileGrid(children: [for (final g in todays) tile(g)]),
           if (others.isNotEmpty) ...[
             const SizedBox(height: 16),
             Text(
@@ -658,7 +650,7 @@ class _AttendanceHubPageState extends State<AttendanceHubPage> {
               style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 6),
-            for (final g in others) tile(g),
+            TileGrid(children: [for (final g in others) tile(g)]),
           ],
         ],
       ),
