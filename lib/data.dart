@@ -343,3 +343,70 @@ class Store extends ChangeNotifier {
   int expenseIn(String month) =>
       expenses.where((p) => monthKey(p.date) == month).fold(0, (a, p) => a + p.amount);
 }
+
+/// Attendance numbers for one student (or a whole group) in a month (or all time).
+class AttendanceStat {
+  int came = 0, missed = 0;
+  int get total => came + missed;
+  /// Percent present, or -1 when nothing was marked.
+  int get percent => total == 0 ? -1 : (came * 100 / total).round();
+}
+
+extension StoreStats on Store {
+  AttendanceStat attendanceStat({String? studentId, String? groupId, String? month}) {
+    final st = AttendanceStat();
+    for (final e in attendance.entries) {
+      if (groupId != null && !e.key.startsWith('$groupId|')) continue;
+      if (month != null && !e.key.contains('|$month-')) continue;
+      e.value.forEach((sid, v) {
+        if (studentId != null && sid != studentId) return;
+        v ? st.came++ : st.missed++;
+      });
+    }
+    return st;
+  }
+
+  /// Money expected from a group's active students in [month] (price minus discounts).
+  int expectedFor(Group g, String month) {
+    var t = 0;
+    for (final s in students) {
+      if (s.archived) continue;
+      for (final e in s.enrollments) {
+        if (e.groupId != g.id || e.start.compareTo(month) > 0) continue;
+        if (e.end != null && e.end!.compareTo(month) < 0) continue;
+        t += (g.price - e.discount).clamp(0, 1 << 40);
+      }
+    }
+    return t;
+  }
+
+  /// Students whose birthday (dd.MM.yyyy) falls within [days] days from today. Value = days left.
+  List<(Student, int)> birthdays({int days = 7}) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final out = <(Student, int)>[];
+    for (final s in students.where((s) => !s.archived)) {
+      final m = RegExp(r'^(\d{1,2})[./-](\d{1,2})').firstMatch(s.birthDate.trim());
+      if (m == null) continue;
+      final d = int.parse(m[1]!), mo = int.parse(m[2]!);
+      if (mo < 1 || mo > 12 || d < 1 || d > 31) continue;
+      var b = DateTime(today.year, mo, d);
+      if (b.isBefore(today)) b = DateTime(today.year + 1, mo, d);
+      final left = b.difference(today).inDays;
+      if (left <= days) out.add((s, left));
+    }
+    out.sort((a, b) => a.$2.compareTo(b.$2));
+    return out;
+  }
+
+  /// Age in years from dd.MM.yyyy, or null.
+  int? ageOf(Student s) {
+    final m = RegExp(r'^(\d{1,2})[./-](\d{1,2})[./-]?(\d{4})').firstMatch(s.birthDate.trim());
+    if (m == null) return null;
+    final b = DateTime(int.parse(m[3]!), int.parse(m[2]!), int.parse(m[1]!));
+    final n = DateTime.now();
+    var a = n.year - b.year;
+    if (n.month < b.month || (n.month == b.month && n.day < b.day)) a--;
+    return a;
+  }
+}

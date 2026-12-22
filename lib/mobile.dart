@@ -244,8 +244,8 @@ class _WeeklyJournalPageState extends State<WeeklyJournalPage> {
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: DataTable(
-                      columnSpacing: 6,
-                      horizontalMargin: 8,
+                      columnSpacing: 4,
+                      horizontalMargin: 6,
                       headingRowHeight: 48,
                       dataRowMinHeight: 40,
                       dataRowMaxHeight: 44,
@@ -255,7 +255,7 @@ class _WeeklyJournalPageState extends State<WeeklyJournalPage> {
                         for (final d in days)
                           DataColumn(
                             label: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
                               decoration: BoxDecoration(
                                   color: dayKey(d) == today ? scheme.primaryContainer : null,
                                   borderRadius: BorderRadius.circular(8)),
@@ -272,8 +272,8 @@ class _WeeklyJournalPageState extends State<WeeklyJournalPage> {
                           DataRow(cells: [
                             DataCell(Text('${i + 1}')),
                             DataCell(ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 220),
-                                child: Text(studs[i].name, overflow: TextOverflow.ellipsis))),
+                                constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width < 600 ? 120 : 220),
+                                child: Text(studs[i].name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5)))),
                             for (final d in days)
                               DataCell(
                                 Center(child: _cell(store.attendance['${g.id}|${dayKey(d)}']?[studs[i].id])),
@@ -290,7 +290,7 @@ class _WeeklyJournalPageState extends State<WeeklyJournalPage> {
   }
 
   Widget _cell(bool? v) => Container(
-        width: 36,
+        width: 32,
         height: 30,
         alignment: Alignment.center,
         decoration: BoxDecoration(

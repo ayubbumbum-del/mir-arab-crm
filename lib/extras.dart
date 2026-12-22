@@ -1,0 +1,457 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
+
+import 'data.dart';
+import 'features.dart';
+import 'main.dart' show store, brand, brandGold;
+import 'mobile.dart';
+import 'screens.dart';
+
+// ===================================================== phone home header
+
+class HomeHero extends StatelessWidget {
+  final ValueChanged<String> onOpen;
+  const HomeHero({super.key, required this.onOpen});
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final month = monthKey(now);
+    final h = now.hour;
+    final greet = h < 12 ? 'Xayrli tong' : (h < 18 ? 'Xayrli kun' : 'Xayrli kech');
+    final todayIncome = store.payments.where((p) => dayKey(p.date) == dayKey(now)).fold(0, (a, p) => a + p.amount);
+    final income = store.incomeIn(month);
+    final expected = store.groups.where((g) => !g.archived).fold(0, (a, g) => a + store.expectedFor(g, month));
+    final ratio = expected == 0 ? 0.0 : (income / expected).clamp(0.0, 1.0);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF0B6E5F), Color(0xFF0E8A75), Color(0xFF07473D)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Stack(children: [
+        Positioned(
+          right: -6,
+          top: -14,
+          child: Text('ع', style: TextStyle(fontSize: 110, color: Colors.white.withValues(alpha: 0.08), height: 1)),
+        ),
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('$greet!', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+          Text('${uzWeekdays[now.weekday - 1]}, ${now.day} ${uzMonths[now.month - 1].toLowerCase()}',
+              style: const TextStyle(color: Colors.white70)),
+          const SizedBox(height: 16),
+          Row(children: [
+            Expanded(child: _num('Bugun tushum', money(todayIncome))),
+            Container(width: 1, height: 36, color: Colors.white24),
+            const SizedBox(width: 14),
+            Expanded(child: _num('${uzMonths[now.month - 1]} tushum', money(income))),
+          ]),
+          const SizedBox(height: 14),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: LinearProgressIndicator(
+              value: ratio,
+              minHeight: 8,
+              backgroundColor: Colors.white24,
+              valueColor: const AlwaysStoppedAnimation(brandGold),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            expected == 0
+                ? "Guruh narxlarini kiriting, shunda oylik reja ko'rinadi"
+                : "Oylik reja: ${money(expected)} • ${(ratio * 100).round()}% yig'ildi",
+            style: const TextStyle(color: Colors.white70, fontSize: 12),
+          ),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _num(String label, String value) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(value, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800)),
+        ),
+      ]);
+}
+
+/// Small square stat for the phone home page.
+class MiniStat extends StatelessWidget {
+  final String label, value;
+  final IconData icon;
+  final Color color;
+  final VoidCallback? onTap;
+  const MiniStat({super.key, required this.label, required this.value, required this.icon, required this.color, this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Card(
+        margin: EdgeInsets.zero,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+                child: Icon(icon, color: color, size: 22),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(value, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                  ),
+                  Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      );
+}
+
+// ===================================================== birthdays
+
+class BirthdaysCard extends StatelessWidget {
+  const BirthdaysCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final list = store.birthdays(days: 7);
+    if (list.isEmpty) return const SizedBox.shrink();
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.cake, color: Color(0xFFE91E63)),
+            const SizedBox(width: 8),
+            Text("Tug'ilgan kunlar", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+          ]),
+          const SizedBox(height: 4),
+          for (final (s, left) in list.take(6))
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              leading: CircleAvatar(
+                backgroundColor: left == 0 ? const Color(0xFFFCE4EC) : null,
+                child: Text(left == 0 ? '🎉' : '$left', style: const TextStyle(fontWeight: FontWeight.bold)),
+              ),
+              title: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: Text([
+                left == 0 ? 'Bugun!' : (left == 1 ? 'Ertaga' : '$left kundan keyin'),
+                if (store.ageOf(s) != null) '${store.ageOf(s)! + (left == 0 ? 0 : 1)} yosh',
+              ].join('  •  ')),
+              trailing: s.phone.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Tabriklash (SMS)',
+                      icon: const Icon(Icons.sms_outlined),
+                      onPressed: () => smsPhone(context, s.phone,
+                          "Assalomu alaykum, ${s.name.split(' ').skip(1).firstOrNull ?? s.name}! Tug'ilgan kuningiz muborak bo'lsin! ${store.centerName}"),
+                    ),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => StudentDetailPage(s.id))),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+// ===================================================== payment receipt
+
+pw.Font? _f, _fb;
+
+Future<Uint8List> buildReceiptPdf(Payment p) async {
+  _f ??= pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans.ttf'));
+  _fb ??= pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans-Bold.ttf'));
+  final s = store.student(p.studentId);
+  final g = store.group(p.groupId);
+  final doc = pw.Document(theme: pw.ThemeData.withFont(base: _f, bold: _fb));
+  pw.Widget row(String a, String b, {bool bold = false}) => pw.Padding(
+        padding: const pw.EdgeInsets.symmetric(vertical: 3),
+        child: pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+          pw.Text(a, style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700)),
+          pw.SizedBox(width: 8),
+          pw.Flexible(
+            child: pw.Text(b,
+                textAlign: pw.TextAlign.right,
+                style: pw.TextStyle(fontSize: bold ? 13 : 10, fontWeight: bold ? pw.FontWeight.bold : null)),
+          ),
+        ]),
+      );
+  final bal = s == null ? 0 : store.balance(s);
+  doc.addPage(pw.Page(
+    pageFormat: const PdfPageFormat(80 * PdfPageFormat.mm, 150 * PdfPageFormat.mm, marginAll: 6 * PdfPageFormat.mm),
+    build: (c) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+      pw.Text(store.centerName, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+      pw.Text("To'lov cheki", textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 10)),
+      pw.Divider(),
+      row('Chek №', p.id.toUpperCase().substring(0, p.id.length.clamp(0, 8))),
+      row('Sana', '${fmtDate(p.date)} ${p.date.hour.toString().padLeft(2, '0')}:${p.date.minute.toString().padLeft(2, '0')}'),
+      row("O'quvchi", s?.name ?? '—'),
+      if (g != null) row('Guruh', g.name),
+      row("To'lov turi", p.method),
+      if (p.note.isNotEmpty) row('Izoh', p.note),
+      pw.Divider(),
+      row('Summa', money(p.amount), bold: true),
+      row('Balans', bal >= 0 ? '+${money(bal)}' : '-${money(-bal)}'),
+      pw.Divider(),
+      pw.SizedBox(height: 14),
+      pw.Text('Qabul qildi: ______________', style: const pw.TextStyle(fontSize: 10)),
+      pw.SizedBox(height: 10),
+      pw.Text('Rahmat!', textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+    ]),
+  ));
+  return doc.save();
+}
+
+Future<void> showReceipt(BuildContext context, Payment p, {bool share = false}) async {
+  try {
+    final bytes = await buildReceiptPdf(p);
+    final name = 'chek_${(store.student(p.studentId)?.name ?? 'tolov').split(' ').first}_${dayKey(p.date)}.pdf';
+    if (share) {
+      await Printing.sharePdf(bytes: bytes, filename: name);
+    } else {
+      await Printing.layoutPdf(onLayout: (_) async => bytes, name: name);
+    }
+  } catch (e) {
+    if (context.mounted) toast(context, 'Xato: $e');
+  }
+}
+
+// ===================================================== reports
+
+class ReportsPage extends StatefulWidget {
+  const ReportsPage({super.key});
+  @override
+  State<ReportsPage> createState() => _ReportsPageState();
+}
+
+class _ReportsPageState extends State<ReportsPage> {
+  String month = monthKey(DateTime.now());
+
+  @override
+  Widget build(BuildContext context) {
+    final groups = store.groups.where((g) => !g.archived).toList()..sort((a, b) => a.name.compareTo(b.name));
+    final income = store.incomeIn(month);
+    final expense = store.expenseIn(month);
+    final newStudents = store.students.where((s) => monthKey(s.createdAt) == month).length;
+    final left = store.students.where((s) => s.enrollments.any((e) => e.end == month)).length;
+    final att = store.attendanceStat(month: month);
+    final byMethod = <String, int>{};
+    for (final p in store.payments.where((p) => monthKey(p.date) == month)) {
+      byMethod[p.method] = (byMethod[p.method] ?? 0) + p.amount;
+    }
+    final byCourse = <String, int>{};
+    for (final p in store.payments.where((p) => monthKey(p.date) == month)) {
+      final c = store.group(p.groupId)?.course ?? '';
+      final k = c.isEmpty ? 'Boshqa' : c;
+      byCourse[k] = (byCourse[k] ?? 0) + p.amount;
+    }
+    final title = Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700);
+    final hint = Theme.of(context).hintColor;
+
+    final rows = [
+      for (final g in groups)
+        (
+          g,
+          store.studentsOf(g.id).length,
+          store.expectedFor(g, month),
+          store.payments.where((p) => p.groupId == g.id && monthKey(p.date) == month).fold(0, (a, p) => a + p.amount),
+          store.attendanceStat(groupId: g.id, month: month).percent,
+        ),
+    ];
+
+    return PageBody(
+      title: 'Hisobot',
+      actions: [
+        MonthSwitcher(month: month, onChanged: (m) => setState(() => month = m)),
+        IconButton(
+          tooltip: 'Excelga eksport',
+          icon: const Icon(Icons.file_download_outlined),
+          onPressed: () => exportCsv(context, 'hisobot_$month', [
+            'Guruh',
+            "O'quvchilar",
+            'Kutilgan',
+            "To'langan",
+            'Qolgan',
+            'Davomat %',
+          ], [
+            for (final r in rows) [r.$1.name, r.$2, r.$3, r.$4, (r.$3 - r.$4).clamp(0, 1 << 40), r.$5 < 0 ? '' : r.$5],
+          ]),
+        ),
+      ],
+      child: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
+        GridView.count(
+          crossAxisCount: MediaQuery.sizeOf(context).width < 600 ? 2 : 4,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 2.3,
+          children: [
+            MiniStat(label: 'Tushum', value: money(income), icon: Icons.trending_up, color: Colors.green.shade700),
+            MiniStat(label: 'Xarajat', value: money(expense), icon: Icons.trending_down, color: Colors.orange.shade800),
+            MiniStat(label: 'Foyda', value: money(income - expense), icon: Icons.account_balance_wallet, color: brand),
+            MiniStat(
+                label: 'Davomat',
+                value: att.percent < 0 ? '—' : '${att.percent}%',
+                icon: Icons.fact_check,
+                color: Colors.indigo),
+            MiniStat(label: "Yangi o'quvchi", value: '$newStudents', icon: Icons.person_add, color: Colors.teal),
+            MiniStat(label: 'Ketganlar', value: '$left', icon: Icons.person_remove, color: Colors.red.shade700),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Text("Guruhlar bo'yicha", style: title),
+        const SizedBox(height: 6),
+        for (final r in rows)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(child: Text(r.$1.name, style: const TextStyle(fontWeight: FontWeight.w700))),
+                  Text("${r.$2} o'quvchi", style: TextStyle(color: hint, fontSize: 12)),
+                ]),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: r.$3 == 0 ? 0 : (r.$4 / r.$3).clamp(0.0, 1.0),
+                    minHeight: 7,
+                    backgroundColor: Colors.grey.withValues(alpha: 0.15),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(spacing: 14, runSpacing: 2, children: [
+                  Text("To'landi: ${money(r.$4)}", style: const TextStyle(fontSize: 12)),
+                  Text('Kutilgan: ${r.$3 == 0 ? "narx yo'q" : money(r.$3)}', style: TextStyle(fontSize: 12, color: hint)),
+                  Text('Davomat: ${r.$5 < 0 ? '—' : '${r.$5}%'}', style: TextStyle(fontSize: 12, color: hint)),
+                ]),
+              ]),
+            ),
+          ),
+        if (byCourse.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Text("Fanlar bo'yicha tushum", style: title),
+          _bars(context, byCourse),
+        ],
+        if (byMethod.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Text("To'lov turlari", style: title),
+          _bars(context, byMethod),
+        ],
+      ]),
+    );
+  }
+
+  Widget _bars(BuildContext context, Map<String, int> m) {
+    final total = m.values.fold(0, (a, b) => a + b);
+    final list = m.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    const colors = [brand, brandGold, Colors.indigo, Colors.teal, Colors.deepOrange, Colors.purple];
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(children: [
+          for (var i = 0; i < list.length; i++)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(children: [
+                SizedBox(width: 90, child: Text(list[i].key, overflow: TextOverflow.ellipsis)),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: LinearProgressIndicator(
+                      value: total == 0 ? 0 : list[i].value / total,
+                      minHeight: 10,
+                      backgroundColor: Colors.grey.withValues(alpha: 0.12),
+                      valueColor: AlwaysStoppedAnimation(colors[i % colors.length]),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                SizedBox(
+                    width: 110,
+                    child: Text(money(list[i].value),
+                        textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13))),
+              ]),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+// ===================================================== quick actions
+
+class QuickActions extends StatelessWidget {
+  final ValueChanged<String> onOpen;
+  const QuickActions({super.key, required this.onOpen});
+
+  @override
+  Widget build(BuildContext context) {
+    final items = [
+      (Icons.fact_check, 'Davomat', 'Davomat', const Color(0xFF0B6E5F)),
+      (Icons.person_add_alt_1, "Yangi o'quvchi", '+student', const Color(0xFF3949AB)),
+      (Icons.add_card, "To'lov", '+payment', const Color(0xFF2E7D32)),
+      (Icons.insights, 'Hisobot', 'Hisobot', const Color(0xFFB7791F)),
+    ];
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+        child: Row(children: [
+          for (final a in items)
+            Expanded(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => switch (a.$3) {
+                  '+student' => editStudent(context, null),
+                  '+payment' => addPayment(context),
+                  _ => onOpen(a.$3),
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Column(children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(color: a.$4.withValues(alpha: 0.12), shape: BoxShape.circle),
+                      child: Icon(a.$1, color: a.$4, size: 24),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(a.$2,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                  ]),
+                ),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+}

@@ -6,9 +6,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'auth.dart' show session;
 import 'data.dart';
+import 'extras.dart';
 import 'features.dart';
 import 'mobile.dart';
-import 'main.dart' show store, cloud;
+import 'main.dart' show store, cloud, brand;
 import 'sync.dart' show defaultApiKey, defaultDbUrl;
 
 // ===================================================== helpers
@@ -28,8 +29,9 @@ class PageBody extends StatelessWidget {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (wide || actions.isNotEmpty)
           Padding(
-            padding: EdgeInsets.fromLTRB(16, wide ? 20 : 12, 16, 8),
+            padding: EdgeInsets.fromLTRB(16, wide ? 20 : 4, 16, wide ? 8 : 4),
             child: Row(
               children: [
                 if (wide)
@@ -39,7 +41,7 @@ class PageBody extends StatelessWidget {
                       style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
                     ),
                   ),
-                if (!wide) const Spacer(),
+                if (!wide && actions.length < 2) const Spacer(),
                 ...actions,
               ],
             ),
@@ -255,6 +257,43 @@ class DashboardPage extends StatelessWidget {
       ),
     );
 
+    if (MediaQuery.sizeOf(context).width < 600) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),
+        children: [
+          HomeHero(onOpen: onOpen),
+          const SizedBox(height: 14),
+          QuickActions(onOpen: onOpen),
+          const SizedBox(height: 14),
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 2.3,
+            children: [
+              MiniStat(label: "Faol o'quvchilar", value: '$active', icon: Icons.school, color: brand,
+                  onTap: () => onOpen("O'quvchilar")),
+              MiniStat(label: 'Guruhlar', value: '$groups', icon: Icons.groups, color: Colors.indigo,
+                  onTap: () => onOpen('Guruhlar')),
+              MiniStat(label: 'Qarzdorlar (${debtors.length})', value: money(debtSum), icon: Icons.warning_amber,
+                  color: Colors.red.shade700, onTap: () => onOpen('Qarzdorlar')),
+              MiniStat(label: '${uzMonths[DateTime.now().month - 1]} foyda', value: money(income - expense),
+                  icon: Icons.account_balance_wallet, color: Colors.teal, onTap: () => onOpen('Hisobot')),
+            ],
+          ),
+          const SizedBox(height: 8),
+          const BirthdaysCard(),
+          const TodayClasses(),
+          const SizedBox(height: 8),
+          const IncomeChart(),
+          const SizedBox(height: 8),
+          recentCard,
+        ],
+      );
+    }
+
     return PageBody(
       title: '$greet!',
       actions: [
@@ -268,49 +307,7 @@ class DashboardPage extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
-          Row(
-            children: [
-              for (final a in [
-                (Icons.fact_check, 'Davomat', 'Davomat', const Color(0xFF0B6E5F)),
-                (Icons.person_add, "Yangi o'quvchi", '+student', const Color(0xFF3949AB)),
-                (Icons.add_card, "To'lov", '+payment', const Color(0xFF2E7D32)),
-                (Icons.warning_amber, 'Qarzdorlar', 'Qarzdorlar', const Color(0xFFC62828)),
-              ])
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Material(
-                      color: a.$4.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(16),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(16),
-                        onTap: () => switch (a.$3) {
-                          '+student' => editStudent(context, null),
-                          '+payment' => addPayment(context),
-                          _ => onOpen(a.$3),
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: Column(
-                            children: [
-                              Icon(a.$1, color: a.$4, size: 26),
-                              const SizedBox(height: 4),
-                              Text(
-                                a.$2,
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: a.$4),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+          QuickActions(onOpen: onOpen),
           const SizedBox(height: 14),
           Wrap(
             spacing: 12,
@@ -400,86 +397,141 @@ class StudentsPage extends StatefulWidget {
 class _StudentsPageState extends State<StudentsPage> {
   String q = '';
   String groupFilter = '';
-  bool showArchived = false;
+  String mode = 'all'; // all | debt | archive
 
   @override
   Widget build(BuildContext context) {
+    final ql = q.toLowerCase().trim();
+    final digits = ql.replaceAll(RegExp(r'\D'), '');
     final list = store.students.where((s) {
-      if (s.archived != showArchived) return false;
+      if (s.archived != (mode == 'archive')) return false;
+      if (mode == 'debt' && store.balance(s) >= 0) return false;
       if (groupFilter.isNotEmpty && !s.enrollments.any((e) => e.groupId == groupFilter && e.end == null)) return false;
-      final ql = q.toLowerCase();
-      return s.name.toLowerCase().contains(ql) || s.phone.contains(ql) || s.parentPhone.contains(ql);
+      if (ql.isEmpty) return true;
+      if (s.name.toLowerCase().contains(ql)) return true;
+      return digits.length >= 3 &&
+          (s.phone.replaceAll(RegExp(r'\D'), '').contains(digits) ||
+              s.parentPhone.replaceAll(RegExp(r'\D'), '').contains(digits));
     }).toList()..sort((a, b) => a.name.compareTo(b.name));
+    final groups = store.groups.where((g) => !g.archived).toList()..sort((a, b) => a.name.compareTo(b.name));
 
-    return PageBody(
-      title: "O'quvchilar (${list.length})",
-      fab: FloatingActionButton.extended(
+    Widget chip(String label, bool sel, VoidCallback onTap, {Color? color}) => Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: ChoiceChip(
+            label: Text(label),
+            selected: sel,
+            onSelected: (_) => onTap(),
+            selectedColor: color?.withValues(alpha: 0.18),
+            showCheckmark: false,
+          ),
+        );
+
+    return Scaffold(
+      floatingActionButton: FloatingActionButton.extended(
         onPressed: () => editStudent(context, null),
         icon: const Icon(Icons.person_add),
         label: const Text("Yangi o'quvchi"),
       ),
-      actions: [
-        Flexible(
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              SearchBox(onChanged: (v) => setState(() => q = v)),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 190),
-                child: DropdownButton<String>(
-                  isExpanded: true,
-                  value: groupFilter,
-                  items: [
-                    const DropdownMenuItem(value: '', child: Text('Barcha guruhlar')),
-                    for (final g in store.groups.where((g) => !g.archived))
-                      DropdownMenuItem(value: g.id, child: Text(g.name)),
-                  ],
-                  onChanged: (v) => setState(() => groupFilter = v ?? ''),
+      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 4, 4),
+          child: Row(children: [
+            Expanded(
+              child: TextField(
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search),
+                  hintText: 'Ism yoki telefon raqam',
+                  contentPadding: EdgeInsets.symmetric(vertical: 12),
                 ),
+                onChanged: (v) => setState(() => q = v),
               ),
-              FilterChip(
-                label: const Text('Arxiv'),
-                selected: showArchived,
-                onSelected: (v) => setState(() => showArchived = v),
-              ),
-              IconButton(
-                tooltip: 'Excelga eksport',
-                icon: const Icon(Icons.file_download_outlined),
-                onPressed: () => exportStudents(context),
-              ),
-              IconButton(
-                tooltip: 'Exceldan import (CSV)',
-                icon: const Icon(Icons.upload_file),
-                onPressed: () => importStudentsCsv(context),
-              ),
-            ],
-          ),
-        ),
-      ],
-      child: list.isEmpty
-          ? const Empty("O'quvchilar yo'q. Yangi o'quvchi qo'shing.")
-          : ListView.separated(
-              padding: const EdgeInsets.fromLTRB(8, 0, 8, 80),
-              itemCount: list.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (c, i) {
-                final s = list[i];
-                final groups = s.enrollments
-                    .where((e) => e.end == null)
-                    .map((e) => store.group(e.groupId)?.name)
-                    .whereType<String>()
-                    .join(', ');
-                return ListTile(
-                  leading: CircleAvatar(child: Text(s.name.isEmpty ? '?' : s.name[0].toUpperCase())),
-                  title: Text(s.name),
-                  subtitle: Text([s.phone, groups].where((e) => e.isNotEmpty).join('  •  ')),
-                  trailing: BalanceChip(store.balance(s)),
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => StudentDetailPage(s.id))),
-                );
-              },
             ),
+            PopupMenuButton<String>(
+              tooltip: 'Excel',
+              icon: const Icon(Icons.more_vert),
+              onSelected: (v) => v == 'export' ? exportStudents(context) : importStudentsCsv(context),
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                    value: 'export',
+                    child: ListTile(leading: Icon(Icons.file_download_outlined), title: Text('Excelga eksport'))),
+                PopupMenuItem(
+                    value: 'import', child: ListTile(leading: Icon(Icons.upload_file), title: Text('Exceldan import (CSV)'))),
+              ],
+            ),
+          ]),
+        ),
+        SizedBox(
+          height: 44,
+          child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
+            chip('Hammasi', mode == 'all', () => setState(() => mode = 'all')),
+            chip('Qarzdorlar', mode == 'debt', () => setState(() => mode = 'debt'), color: Colors.red),
+            chip('Arxiv', mode == 'archive', () => setState(() => mode = 'archive'), color: Colors.grey),
+            const VerticalDivider(width: 14, indent: 10, endIndent: 10),
+            chip('Barcha guruhlar', groupFilter.isEmpty, () => setState(() => groupFilter = '')),
+            for (final g in groups) chip(g.name, groupFilter == g.id, () => setState(() => groupFilter = g.id)),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+          child: Text("${list.length} ta o'quvchi",
+              style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12, fontWeight: FontWeight.w600)),
+        ),
+        Expanded(
+          child: list.isEmpty
+              ? const Empty("O'quvchi topilmadi")
+              : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(10, 0, 10, 90),
+                  itemCount: list.length,
+                  itemBuilder: (c, i) {
+                    final s = list[i];
+                    final gs = s.enrollments
+                        .where((e) => e.end == null)
+                        .map((e) => store.group(e.groupId)?.name)
+                        .whereType<String>()
+                        .join(', ');
+                    return Card(
+                      margin: const EdgeInsets.symmetric(vertical: 3),
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.fromLTRB(12, 2, 10, 2),
+                        leading: StudentAvatar(s),
+                        title: Text(s.name, maxLines: 2, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w600)),
+                        subtitle: Text([s.phone, gs].where((e) => e.isNotEmpty).join('  •  '),
+                            maxLines: 2, overflow: TextOverflow.ellipsis),
+                        trailing: BalanceChip(store.balance(s)),
+                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => StudentDetailPage(s.id))),
+                        onLongPress: s.phone.isEmpty ? null : () => callPhone(context, s.phone),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Round avatar with the student's initials, color picked from the name.
+class StudentAvatar extends StatelessWidget {
+  final Student s;
+  final double radius;
+  const StudentAvatar(this.s, {super.key, this.radius = 20});
+
+  static const _colors = [
+    Color(0xFF0B6E5F), Color(0xFF3949AB), Color(0xFF8E24AA), Color(0xFFD81B60),
+    Color(0xFFEF6C00), Color(0xFF00838F), Color(0xFF6D4C41), Color(0xFF2E7D32),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final parts = s.name.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    final ini = parts.take(2).map((e) => e[0].toUpperCase()).join();
+    final c = _colors[s.name.codeUnits.fold(0, (a, b) => a + b) % _colors.length];
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: c.withValues(alpha: 0.15),
+      child: Text(ini.isEmpty ? '?' : ini,
+          style: TextStyle(color: c, fontWeight: FontWeight.w800, fontSize: radius * 0.7)),
     );
   }
 }
@@ -650,26 +702,16 @@ class StudentDetailPage extends StatelessWidget {
             label: const Text("To'lov qilish"),
           ),
           body: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 90),
             children: [
+              _header(context, s, bal),
+              const SizedBox(height: 10),
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          const Text('Balans: ', style: TextStyle(fontSize: 16)),
-                          BalanceChip(bal),
-                          if (s.archived)
-                            const Padding(
-                              padding: EdgeInsets.only(left: 8),
-                              child: Chip(label: Text('Arxivda')),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
                       if (s.phone.isNotEmpty) ...[
                         _info(Icons.phone, s.phone),
                         Padding(
@@ -684,19 +726,19 @@ class StudentDetailPage extends StatelessWidget {
                           child: ContactButtons(s.parentPhone, smsText: bal < 0 ? debtSmsText(s) : null),
                         ),
                       ],
-                      if (s.birthDate.isNotEmpty) _info(Icons.cake_outlined, "Tug'ilgan: ${s.birthDate}"),
+                      if (s.birthDate.isNotEmpty)
+                        _info(Icons.cake_outlined,
+                            "Tug'ilgan: ${s.birthDate}${store.ageOf(s) != null ? '  (${store.ageOf(s)} yosh)' : ''}"),
                       if (s.address.isNotEmpty) _info(Icons.home_outlined, s.address),
                       _info(Icons.calendar_today, "Qo'shilgan: ${fmtDate(s.createdAt)}"),
-                      _info(Icons.event_busy, 'Qoldirgan darslari: ${store.absences(s.id)}'),
                       if (s.note.isNotEmpty) _info(Icons.notes, s.note),
-                      _info(
-                        Icons.calculate_outlined,
-                        "Jami hisoblangan: ${money(store.charged(s))}   •   To'langan: ${money(store.paid(s))}",
-                      ),
+                      _info(Icons.calculate_outlined,
+                          "Jami hisoblangan: ${money(store.charged(s))}   •   To'langan: ${money(store.paid(s))}"),
                     ],
                   ),
                 ),
               ),
+              _attendanceCard(context, s),
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -757,6 +799,104 @@ class StudentDetailPage extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  Widget _header(BuildContext context, Student s, int bal) {
+    final gs = s.enrollments.where((e) => e.end == null).map((e) => store.group(e.groupId)?.name).whereType<String>();
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: LinearGradient(
+          colors: bal < 0
+              ? const [Color(0xFFB71C1C), Color(0xFFE53935)]
+              : const [Color(0xFF0B6E5F), Color(0xFF15A085)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Row(children: [
+        CircleAvatar(
+          radius: 30,
+          backgroundColor: Colors.white24,
+          child: Text(
+            s.name.trim().split(RegExp(r'\s+')).take(2).map((e) => e.isEmpty ? '' : e[0].toUpperCase()).join(),
+            style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(s.name, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
+            if (gs.isNotEmpty)
+              Text(gs.join(', '), style: const TextStyle(color: Colors.white70, fontSize: 13)),
+            const SizedBox(height: 8),
+            Row(children: [
+              Text(bal < 0 ? 'Qarz: ' : 'Balans: ', style: const TextStyle(color: Colors.white70)),
+              Flexible(
+                child: Text(money(bal.abs()),
+                    style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+              ),
+            ]),
+            if (s.archived)
+              const Text('Arxivda', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _attendanceCard(BuildContext context, Student s) {
+    final month = monthKey(DateTime.now());
+    final m = store.attendanceStat(studentId: s.id, month: month);
+    final all = store.attendanceStat(studentId: s.id);
+    final last = store.attendance.entries.where((e) => e.value.containsKey(s.id)).toList()
+      ..sort((a, b) => b.key.split('|').last.compareTo(a.key.split('|').last));
+    Widget stat(String label, AttendanceStat st) => Expanded(
+          child: Column(children: [
+            Text(st.percent < 0 ? '—' : '${st.percent}%',
+                style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: st.percent < 0 ? null : (st.percent >= 80 ? Colors.green.shade700 : Colors.orange.shade800))),
+            Text(label, style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
+            if (st.total > 0)
+              Text('Kelmadi: ${st.missed}', style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
+          ]),
+        );
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Davomat', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          Row(children: [stat(uzMonths[DateTime.now().month - 1], m), stat('Jami', all)]),
+          if (last.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(spacing: 4, runSpacing: 4, children: [
+              for (final e in last.take(14))
+                Tooltip(
+                  message: e.key.split('|').last,
+                  child: Container(
+                    width: 30,
+                    height: 30,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: (e.value[s.id]! ? Colors.green : Colors.red).withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(e.key.split('-').last,
+                        style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: e.value[s.id]! ? Colors.green.shade800 : Colors.red.shade800)),
+                  ),
+                ),
+            ]),
+          ],
+        ]),
+      ),
     );
   }
 
@@ -862,12 +1002,16 @@ class PaymentTile extends StatelessWidget {
           PopupMenuButton<String>(
             onSelected: (v) async {
               if (v == 'edit') addPayment(context, existing: p);
+              if (v == 'receipt') showReceipt(context, p);
+              if (v == 'share') showReceipt(context, p, share: true);
               if (v == 'delete' && await confirm(context, "To'lov (${money(p.amount)}) o'chirilsinmi?")) {
                 store.payments.remove(p);
                 await store.save();
               }
             },
             itemBuilder: (_) => const [
+              PopupMenuItem(value: 'receipt', child: Text('Chek (chop etish)')),
+              PopupMenuItem(value: 'share', child: Text('Chekni yuborish (PDF)')),
               PopupMenuItem(value: 'edit', child: Text('Tahrirlash')),
               PopupMenuItem(value: 'delete', child: Text("O'chirish")),
             ],
@@ -975,17 +1119,25 @@ Future<void> addPayment(BuildContext context, {Student? student, Payment? existi
       ..date = date
       ..note = note.text.trim();
   } else {
-    store.payments.add(
-      Payment(
-        id: newId(),
-        studentId: st.id,
-        groupId: groupId,
-        amount: parseMoney(amount.text),
-        date: date,
-        method: method,
-        note: note.text.trim(),
-      ),
+    final p = Payment(
+      id: newId(),
+      studentId: st.id,
+      groupId: groupId,
+      amount: parseMoney(amount.text),
+      date: date.copyWith(hour: DateTime.now().hour, minute: DateTime.now().minute),
+      method: method,
+      note: note.text.trim(),
     );
+    store.payments.add(p);
+    await store.save();
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text("To'lov saqlandi: ${money(p.amount)}"),
+        duration: const Duration(seconds: 6),
+        action: SnackBarAction(label: 'Chek', onPressed: () => showReceipt(context, p)),
+      ));
+    }
+    return;
   }
   await store.save();
   if (context.mounted) toast(context, "To'lov saqlandi: ${money(parseMoney(amount.text))}");
