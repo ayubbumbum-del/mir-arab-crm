@@ -35,11 +35,15 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - run: flutter build apk --release
+      - run: flutter build apk --release --flavor admin -t lib/main.dart
+      - run: flutter build apk --release --flavor teacher -t lib/main_teacher.dart
+      - run: flutter build apk --release --flavor student -t lib/main_student.dart
       - name: Publish to release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp build/app/outputs/flutter-apk/app-release.apk MirArabCRM.apk
+          cp build/app/outputs/flutter-apk/app-admin-release.apk MirArabCRM.apk
+          cp build/app/outputs/flutter-apk/app-teacher-release.apk MirArabUstoz.apk
+          cp build/app/outputs/flutter-apk/app-student-release.apk MirArabOquvchi.apk
           gh release view latest >/dev/null 2>&1 || gh release create latest --title "Mir Arab CRM" --notes "Latest build" || true
-          gh release upload latest MirArabCRM.apk --clobber
+          gh release upload latest MirArabCRM.apk MirArabUstoz.apk MirArabOquvchi.apk --clobber

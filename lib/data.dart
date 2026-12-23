@@ -29,6 +29,7 @@ String monthName(String key) {
 
 class Teacher {
   String id, name, phone, note, pin;
+  String portalCode; // code for the teacher app ('' = none)
   String salaryType; // 'fixed' or 'percent'
   int salaryValue; // so'm per month, or percent of the teacher's groups' payments
   Teacher({
@@ -39,14 +40,17 @@ class Teacher {
     this.pin = '',
     this.salaryType = 'percent',
     this.salaryValue = 0,
+    this.portalCode = '',
   });
   Map<String, dynamic> toJson() => {
         'id': id, 'name': name, 'phone': phone, 'note': note, 'pin': pin,
         'salaryType': salaryType, 'salaryValue': salaryValue,
+        if (portalCode.isNotEmpty) 'portalCode': portalCode,
       };
   factory Teacher.fromJson(Map j) => Teacher(
         id: j['id'], name: j['name'] ?? '', phone: j['phone'] ?? '', note: j['note'] ?? '', pin: '${j['pin'] ?? ''}',
         salaryType: j['salaryType'] ?? 'percent', salaryValue: (j['salaryValue'] ?? 0) as int,
+        portalCode: j['portalCode'] ?? '',
       );
 }
 
@@ -93,6 +97,7 @@ class Enrollment {
 
 class Student {
   String id, name, phone, parentPhone, note, birthDate, address;
+  String portalCode; // code for the student app ('' = none)
   DateTime createdAt;
   bool archived;
   List<Enrollment> enrollments;
@@ -104,6 +109,7 @@ class Student {
     this.note = '',
     this.birthDate = '',
     this.address = '',
+    this.portalCode = '',
     DateTime? createdAt,
     this.archived = false,
     List<Enrollment>? enrollments,
@@ -112,6 +118,7 @@ class Student {
   Map<String, dynamic> toJson() => {
         'id': id, 'name': name, 'phone': phone, 'parentPhone': parentPhone, 'note': note,
         'birthDate': birthDate, 'address': address,
+        if (portalCode.isNotEmpty) 'portalCode': portalCode,
         'createdAt': createdAt.toIso8601String(), 'archived': archived,
         'enrollments': enrollments.map((e) => e.toJson()).toList(),
       };
@@ -119,6 +126,7 @@ class Student {
         id: j['id'], name: j['name'] ?? '', phone: j['phone'] ?? '', parentPhone: j['parentPhone'] ?? '',
         note: j['note'] ?? '', birthDate: j['birthDate'] ?? '', address: j['address'] ?? '', createdAt: DateTime.tryParse(j['createdAt'] ?? '') ?? DateTime.now(),
         archived: j['archived'] ?? false,
+        portalCode: j['portalCode'] ?? '',
         enrollments: ((j['enrollments'] ?? []) as List).map((e) => Enrollment.fromJson(e)).toList(),
       );
 }

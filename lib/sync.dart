@@ -38,6 +38,9 @@ class CloudSync extends ChangeNotifier {
   Timer? _periodic;
   bool _again = false;
 
+  /// Runs after each successful sync (publishes the student / teacher app documents).
+  Future<void> Function(String dbUrl, String token)? afterSync;
+
   /// key "collection/id" -> {"h": hash of json, "u": updated ms}
   Map<String, Map<String, dynamic>> _synced = {};
   File? _cfgFile, _stateFile;
@@ -310,6 +313,7 @@ class CloudSync extends ChangeNotifier {
       await _saveState();
       lastSync = DateTime.now();
       lastError = null;
+      if (afterSync != null) await afterSync!(dbUrl, token);
     } on SocketException {
       lastError = "Internet yo'q";
     } catch (e) {

@@ -677,6 +677,7 @@ class StudentDetailPage extends StatelessWidget {
               IconButton(tooltip: 'Tahrirlash', icon: const Icon(Icons.edit), onPressed: () => editStudent(context, s)),
               PopupMenuButton<String>(
                 onSelected: (v) async {
+                  if (v == 'code') showAppCode(context, student: s);
                   if (v == 'archive') {
                     s.archived = !s.archived;
                     await store.save();
@@ -690,6 +691,7 @@ class StudentDetailPage extends StatelessWidget {
                   }
                 },
                 itemBuilder: (_) => [
+                  const PopupMenuItem(value: 'code', child: Text("O'quvchi ilovasi kodi")),
                   PopupMenuItem(value: 'archive', child: Text(s.archived ? 'Arxivdan chiqarish' : 'Arxivlash (ketdi)')),
                   const PopupMenuItem(value: 'delete', child: Text("O'chirish")),
                 ],
@@ -811,7 +813,7 @@ class StudentDetailPage extends StatelessWidget {
         gradient: LinearGradient(
           colors: bal < 0
               ? const [Color(0xFFB71C1C), Color(0xFFE53935)]
-              : const [Color(0xFF0B6E5F), Color(0xFF15A085)],
+              : const [Color(0xFF12957A), Color(0xFF0F4A3F)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -1619,17 +1621,20 @@ class TeachersPage extends StatelessWidget {
                           t.phone,
                           store.groups.where((g) => g.teacherId == t.id && !g.archived).map((g) => g.name).join(', '),
                           t.pin.isEmpty ? "PIN yo'q" : 'PIN bor',
+                          if (t.portalCode.isNotEmpty) 'Ilova kodi bor',
                         ].where((e) => e.isNotEmpty).join('  •  '),
                       ),
                       trailing: PopupMenuButton<String>(
                         onSelected: (v) async {
                           if (v == 'edit') editTeacher(context, t);
+                          if (v == 'code') showAppCode(context, teacher: t);
                           if (v == 'delete' && await confirm(context, "${t.name} o'chirilsinmi?")) {
                             store.teachers.remove(t);
                             await store.save();
                           }
                         },
                         itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'code', child: Text('Ustoz ilovasi kodi')),
                           PopupMenuItem(value: 'edit', child: Text('Tahrirlash')),
                           PopupMenuItem(value: 'delete', child: Text("O'chirish")),
                         ],
@@ -1898,6 +1903,7 @@ class SettingsPage extends StatelessWidget {
         padding: const EdgeInsets.all(8),
         children: [
           const CloudSyncCard(),
+          AppsCard(dbUrl: cloud.dbUrl.isNotEmpty ? cloud.dbUrl : defaultDbUrl),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.lock_outline),

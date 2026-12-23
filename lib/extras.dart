@@ -6,8 +6,10 @@ import 'package:printing/printing.dart';
 
 import 'data.dart';
 import 'features.dart';
-import 'main.dart' show store, brand, brandGold;
+import 'main.dart' show store;
+import 'theme.dart';
 import 'mobile.dart';
+import 'portal.dart';
 import 'screens.dart';
 
 // ===================================================== phone home header
@@ -31,7 +33,7 @@ class HomeHero extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
         gradient: const LinearGradient(
-          colors: [Color(0xFF0B6E5F), Color(0xFF0E8A75), Color(0xFF07473D)],
+          colors: [Color(0xFF12957A), brand, brandDeep],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -560,6 +562,224 @@ class GroupTile extends StatelessWidget {
             ]),
           ),
         ),
+      ),
+    );
+  }
+}
+
+// ===================================================== student / teacher app codes
+
+String appCodeMessage(String name, String code, {required bool teacher}) =>
+    "Assalomu alaykum, $name! ${store.centerName} ${teacher ? "\"Mir Arab Ustoz\"" : "\"Mir Arab O'quvchi\""} "
+    "ilovasi uchun shaxsiy kodingiz: ${prettyCode(code)}. Kodni hech kimga bermang.";
+
+Future<void> showAppCode(BuildContext context, {Student? student, Teacher? teacher}) async {
+  final isT = teacher != null;
+  String get() => isT ? teacher.portalCode : student!.portalCode;
+  Future<void> set(String c) async {
+    if (isT) {
+      teacher.portalCode = c;
+    } else {
+      student!.portalCode = c;
+    }
+    await store.save();
+  }
+
+  if (get().isEmpty) await set(newPortalCode());
+  if (!context.mounted) return;
+  final name = isT ? teacher.name : student!.name;
+  final phone = isT ? teacher.phone : (student!.phone.isNotEmpty ? student.phone : student.parentPhone);
+  await showDialog(
+    context: context,
+    builder: (c) => StatefulBuilder(
+      builder: (c, setState) {
+        final code = get();
+        final msg = appCodeMessage(name.split(' ').take(2).join(' '), code, teacher: isT);
+        return AlertDialog(
+          title: Text(isT ? 'Ustoz ilovasi kodi' : "O'quvchi ilovasi kodi"),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              decoration: BoxDecoration(gradient: headerGradient, borderRadius: BorderRadius.circular(16)),
+              child: SelectableText(prettyCode(code),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: brandGold, fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 3)),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              isT
+                  ? "Bu kod bilan ustoz o'z guruhlarini ko'radi va davomat qiladi. Davomat sizning ilovangizga o'zi keladi."
+                  : "Bu kod bilan o'quvchi faqat o'z to'lovlari, guruhlari va davomatini ko'radi.",
+              style: TextStyle(color: Theme.of(c).hintColor, fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              OutlinedButton.icon(
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: msg));
+                  toast(c, 'Nusxa olindi');
+                },
+                icon: const Icon(Icons.copy, size: 18),
+                label: const Text('Nusxa'),
+              ),
+              if (phone.isNotEmpty)
+                OutlinedButton.icon(
+                  onPressed: () => smsPhone(c, phone, msg),
+                  icon: const Icon(Icons.sms_outlined, size: 18),
+                  label: const Text('SMS'),
+                ),
+              OutlinedButton.icon(
+                onPressed: () => launchShare(c, msg),
+                icon: const Icon(Icons.send, size: 18),
+                label: const Text('Telegram'),
+              ),
+            ]),
+          ]),
+          actions: [
+            TextButton(
+              onPressed: () async {
+                if (!await confirm(c, "Eski kod ishlamay qoladi. Yangi kod yaratilsinmi?")) return;
+                await set(newPortalCode());
+                setState(() {});
+              },
+              child: const Text('Yangi kod'),
+            ),
+            TextButton(
+              onPressed: () async {
+                if (!await confirm(c, "Kod o'chirilsinmi? Ilovaga kira olmay qoladi.")) return;
+                await set('');
+                if (c.mounted) Navigator.pop(c);
+              },
+              child: const Text("O'chirish", style: TextStyle(color: Colors.red)),
+            ),
+            FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Tayyor')),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+/// Settings card: about the two apps, bulk codes, rules check.
+class AppsCard extends StatefulWidget {
+  final String dbUrl;
+  const AppsCard({super.key, required this.dbUrl});
+  @override
+  State<AppsCard> createState() => _AppsCardState();
+}
+
+class _AppsCardState extends State<AppsCard> {
+  String? rulesState; // null = not checked, 'ok', 'no', 'err'
+
+  Future<void> _check() async {
+    setState(() => rulesState = '...');
+    try {
+      final r = await PortalClient(widget.dbUrl).student('ZZZZZZZZZZ');
+      rulesState = r == null ? 'ok' : 'ok';
+    } catch (e) {
+      rulesState = '$e'.contains('sozlanmagan') ? 'no' : 'err';
+    }
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sCodes = store.students.where((s) => s.portalCode.isNotEmpty && !s.archived).length;
+    final active = store.students.where((s) => !s.archived).length;
+    final tCodes = store.teachers.where((t) => t.portalCode.isNotEmpty).length;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.phone_android, color: brand),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text("O'quvchi va ustoz ilovalari",
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+            ),
+          ]),
+          const SizedBox(height: 6),
+          Text(
+            "Har bir o'quvchi va ustozga shaxsiy kod bering. O'quvchi faqat o'z ma'lumotini ko'radi, "
+            "ustoz o'z guruhlarida davomat qiladi. Ma'lumotlar shu ilova bulutga ulangan va ochiq turganda yangilanadi.",
+            style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13),
+          ),
+          const SizedBox(height: 10),
+          Text("Kodlar: o'quvchilar $sCodes / $active,  ustozlar $tCodes / ${store.teachers.length}",
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            FilledButton.tonalIcon(
+              onPressed: () async {
+                var n = 0;
+                for (final s in store.students.where((s) => !s.archived && s.portalCode.isEmpty)) {
+                  s.portalCode = newPortalCode();
+                  n++;
+                }
+                for (final t in store.teachers.where((t) => t.portalCode.isEmpty)) {
+                  t.portalCode = newPortalCode();
+                  n++;
+                }
+                await store.save();
+                if (context.mounted) toast(context, '$n ta yangi kod yaratildi');
+                setState(() {});
+              },
+              icon: const Icon(Icons.key),
+              label: const Text('Hammaga kod yaratish'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => exportCsv(context, 'ilova_kodlari', [
+                'Kim',
+                'Ism',
+                'Telefon',
+                'Guruh',
+                'Kod',
+              ], [
+                for (final t in store.teachers.where((t) => t.portalCode.isNotEmpty))
+                  ['Ustoz', t.name, t.phone, '', prettyCode(t.portalCode)],
+                for (final s in store.students.where((s) => s.portalCode.isNotEmpty && !s.archived))
+                  [
+                    "O'quvchi",
+                    s.name,
+                    s.phone,
+                    s.enrollments.where((e) => e.end == null).map((e) => store.group(e.groupId)?.name ?? '').join(', '),
+                    prettyCode(s.portalCode),
+                  ],
+              ]),
+              icon: const Icon(Icons.file_download_outlined),
+              label: const Text("Kodlar ro'yxati (Excel)"),
+            ),
+          ]),
+          const Divider(height: 26),
+          Row(children: [
+            Expanded(
+              child: Text(
+                switch (rulesState) {
+                  null => 'Bulut ruxsatlari tekshirilmagan',
+                  '...' => 'Tekshirilmoqda...',
+                  'ok' => '✓ Bulut ilovalar uchun sozlangan',
+                  'no' => '✗ Bulut ruxsatlari hali qo\'yilmagan (pastdagi tugma)',
+                  _ => "Tekshirib bo'lmadi (internet?)",
+                },
+                style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: rulesState == 'ok' ? Colors.green.shade700 : (rulesState == 'no' ? Colors.red.shade700 : null)),
+              ),
+            ),
+            TextButton(onPressed: _check, child: const Text('Tekshirish')),
+          ]),
+          TextButton.icon(
+            onPressed: () {
+              Clipboard.setData(const ClipboardData(text: portalRules));
+              toast(context, "Ruxsatlar matni nusxalandi: Firebase → Realtime Database → Rules ga qo'ying");
+            },
+            icon: const Icon(Icons.rule),
+            label: const Text('Firebase ruxsatlari matnini nusxalash'),
+          ),
+        ]),
       ),
     );
   }

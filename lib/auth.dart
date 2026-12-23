@@ -6,7 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'data.dart';
-import 'main.dart' show store, cloud, HomeShell, brandGold;
+import 'main.dart' show store, cloud, HomeShell;
+import 'theme.dart';
 import 'mobile.dart';
 import 'screens.dart';
 
@@ -133,7 +134,7 @@ class LoginPage extends StatelessWidget {
           body: Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
-                  begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF0B6E5F), Color(0xFF07473D)]),
+                  begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [brandDark, brandDeep]),
             ),
             child: Center(
             child: ConstrainedBox(

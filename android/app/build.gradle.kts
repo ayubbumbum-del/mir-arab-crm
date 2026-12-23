@@ -29,6 +29,29 @@ android {
         versionName = flutter.versionName
     }
 
+    buildFeatures {
+        resValues = true
+    }
+
+    // Three apps from one code base: admin (the CRM), teacher and student.
+    flavorDimensions += "app"
+    productFlavors {
+        create("admin") {
+            dimension = "app"
+            resValue("string", "app_name", "Mir Arab CRM")
+        }
+        create("teacher") {
+            dimension = "app"
+            applicationIdSuffix = ".teacher"
+            resValue("string", "app_name", "Mir Arab Ustoz")
+        }
+        create("student") {
+            dimension = "app"
+            applicationIdSuffix = ".student"
+            resValue("string", "app_name", "Mir Arab O\\'quvchi")
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.

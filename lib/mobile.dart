@@ -358,3 +358,7 @@ Future<String?> showMoreSheet(BuildContext context, List<MoreItem> items, {List<
         ),
       ),
     );
+
+/// Opens Telegram's share screen with [text] (the user picks the chat).
+Future<void> launchShare(BuildContext context, String text) =>
+    _open(context, Uri.parse('https://t.me/share/url?url=${Uri.encodeComponent(' ')}&text=${Uri.encodeComponent(text)}'));

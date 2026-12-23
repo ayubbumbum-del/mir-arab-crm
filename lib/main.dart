@@ -6,62 +6,23 @@ import 'extras.dart';
 import 'features.dart';
 import 'screens.dart';
 import 'mobile.dart';
+import 'portal.dart';
 import 'sync.dart';
+import 'theme.dart';
+export 'theme.dart' show brand, brandGold, brandDark, buildTheme;
 
 final store = Store();
 final cloud = CloudSync(store);
+final portal = PortalPublisher(store);
 
-const brand = Color(0xFF0B6E5F);
-const brandGold = Color(0xFFC9A227);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await store.load();
+  cloud.afterSync = portal.run;
   await cloud.init();
   await session.load();
   runApp(const MirArabApp());
-}
-
-ThemeData buildTheme(Brightness b) {
-  final scheme = ColorScheme.fromSeed(seedColor: brand, brightness: b, secondary: brandGold);
-  final dark = b == Brightness.dark;
-  return ThemeData(
-    colorScheme: scheme,
-    useMaterial3: true,
-    scaffoldBackgroundColor: dark ? const Color(0xFF101614) : const Color(0xFFF4F7F6),
-    cardTheme: CardThemeData(
-      elevation: 0,
-      color: dark ? const Color(0xFF1A2220) : Colors.white,
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: dark ? Colors.white10 : const Color(0xFFE3E9E7)),
-      ),
-    ),
-    appBarTheme: AppBarTheme(
-      backgroundColor: dark ? const Color(0xFF101614) : const Color(0xFFF4F7F6),
-      surfaceTintColor: Colors.transparent,
-      centerTitle: false,
-      titleTextStyle: TextStyle(
-          fontSize: 20, fontWeight: FontWeight.w700, color: dark ? Colors.white : const Color(0xFF16302B)),
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      isDense: true,
-      filled: true,
-      fillColor: dark ? const Color(0xFF1A2220) : Colors.white,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-      enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: dark ? Colors.white24 : const Color(0xFFD5DEDB))),
-    ),
-    floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: brand, foregroundColor: Colors.white, elevation: 2),
-    filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)))),
-    dialogTheme: DialogThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))),
-    chipTheme: ChipThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-    listTileTheme: ListTileThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-  );
 }
 
 class MirArabApp extends StatelessWidget {
@@ -141,7 +102,7 @@ class _HomeShellState extends State<HomeShell> {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF0B6E5F), Color(0xFF07473D)],
+          colors: [brandDeep, brandDark],
         ),
       ),
       child: SafeArea(
@@ -268,12 +229,10 @@ class _HomeShellState extends State<HomeShell> {
               const SyncIcon(),
             ],
           ),
-          body: page,
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: sel < 0 ? 4 : sel,
-            height: 68,
-            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-            onDestinationSelected: (i) async {
+          body: SheetBody(child: page),
+          bottomNavigationBar: PillNavBar(
+            selected: sel < 0 ? 4 : sel,
+            onTap: (i) async {
               if (i < 4) {
                 setState(() => index = mainIdx[i]);
                 return;
@@ -312,17 +271,11 @@ class _HomeShellState extends State<HomeShell> {
               );
               if (label != null) open(label);
             },
-            destinations: [
+            items: [
               for (final i in mainIdx)
-                NavigationDestination(
-                  icon: Icon(dests[i].icon),
-                  selectedIcon: Icon(dests[i].selectedIcon),
-                  label: dests[i].label == 'Bosh sahifa' ? 'Asosiy' : dests[i].label,
-                ),
-              NavigationDestination(
-                icon: Badge(isLabelVisible: debtors > 0, label: Text('$debtors'), child: const Icon(Icons.apps)),
-                label: "Ko'proq",
-              ),
+                PillNavItem(dests[i].icon, dests[i].selectedIcon,
+                    dests[i].label == 'Bosh sahifa' ? 'Asosiy' : dests[i].label),
+              PillNavItem(Icons.apps_outlined, Icons.apps, "Ko'proq", badge: debtors > 0 ? '$debtors' : null),
             ],
           ),
         );
