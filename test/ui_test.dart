@@ -6,7 +6,7 @@ import 'package:mirarab_crm/main.dart';
 
 void main() {
   testWidgets('admin pages and teacher shell render', (tester) async {
-    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.physicalSize = const Size(1400, 1100);
     tester.view.devicePixelRatio = 1;
     store.teachers.add(Teacher(id: 't1', name: 'Ustoz', pin: '1234'));
     store.groups.add(Group(id: 'g1', name: 'Arab A1', price: 300000, teacherId: 't1'));
@@ -22,7 +22,7 @@ void main() {
     store.groups.first.weekdays = [DateTime.now().weekday];
     store.groups.first.time = '14:00';
     store.teachers.first.salaryValue = 40;
-    for (final label in ['Lidlar', "O'quvchilar", 'Guruhlar', 'Davomat', 'Dars jadvali', "O'qituvchilar", "To'lovlar", 'Qarzdorlar', 'Xarajatlar', 'Sozlamalar', 'Bosh sahifa']) {
+    for (final label in ['Lidlar', "O'quvchilar", 'Guruhlar', 'Davomat', 'Dars jadvali', "O'qituvchilar", "E'lonlar", "To'lovlar", 'Qarzdorlar', 'Xarajatlar', 'Sozlamalar', 'Bosh sahifa']) {
       await tester.tap(find.text(label).first);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: label);
@@ -30,6 +30,23 @@ void main() {
     await tester.tap(find.text('Qarzdorlar').first);
     await tester.pumpAndSettle();
     expect(find.textContaining('500 000'), findsWidgets); // 2 months * 300k - 100k
+    // global search
+    await tester.tap(find.text('Qidirish...').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'al');
+    await tester.pumpAndSettle();
+    expect(find.text('Ali'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+    // announcement
+    await tester.tap(find.text("E'lonlar").first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Yangi e'lon"));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Sarlavha'), 'Imtihon');
+    await tester.tap(find.text('Saqlash'));
+    await tester.pumpAndSettle();
+    expect(store.notices.single.title, 'Imtihon');
     await tester.tap(find.text('Davomat').first);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Jurnal').first);
@@ -51,6 +68,17 @@ void main() {
     await tester.tap(find.text('Ali'));
     await tester.pump();
     expect(find.text('Kelmadi'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Mavzu'), 'Alifbo');
+    await tester.tap(find.byTooltip('Baho'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('4'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Saqlash'));
+    await tester.pumpAndSettle();
+    final lk = store.lessons.keys.single;
+    expect(store.lessons[lk]!.topic, 'Alifbo');
+    expect(store.lessons[lk]!.grades, {'s1': 4});
+    expect(store.attendance[lk], {'s1': false});
     await tester.tap(find.byTooltip('Haftalik jurnal'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

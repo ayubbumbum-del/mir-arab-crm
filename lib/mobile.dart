@@ -30,6 +30,9 @@ Future<void> _open(BuildContext context, Uri uri) async {
 Future<void> callPhone(BuildContext context, String phone) => _open(context, Uri.parse('tel:${intlPhone(phone)}'));
 Future<void> smsPhone(BuildContext context, String phone, [String text = '']) =>
     _open(context, Uri.parse('sms:${intlPhone(phone)}${text.isEmpty ? '' : '?body=${Uri.encodeComponent(text)}'}'));
+/// SMS to several numbers at once ("+998..,+998..").
+Future<void> smsMany(BuildContext context, String numbers, String text) =>
+    _open(context, Uri.parse('sms:$numbers?body=${Uri.encodeComponent(text)}'));
 Future<void> telegramPhone(BuildContext context, String phone) =>
     _open(context, Uri.parse('https://t.me/${intlPhone(phone)}'));
 

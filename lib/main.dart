@@ -9,6 +9,7 @@ import 'mobile.dart';
 import 'portal.dart';
 import 'sync.dart';
 import 'theme.dart';
+import 'v3.dart';
 export 'theme.dart' show brand, brandGold, brandDark, buildTheme;
 
 final store = Store();
@@ -18,6 +19,7 @@ final portal = PortalPublisher(store);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await initCrashLog();
   await store.load();
   cloud.afterSync = portal.run;
   await cloud.init();
@@ -80,6 +82,7 @@ class _HomeShellState extends State<HomeShell> {
     _Dest('Davomat', Icons.fact_check_outlined, Icons.fact_check, () => const AttendanceHubPage()),
     _Dest('Dars jadvali', Icons.calendar_view_week_outlined, Icons.calendar_view_week, () => const SchedulePage()),
     _Dest("O'qituvchilar", Icons.person_outline, Icons.person, () => const TeachersPage()),
+    _Dest("E'lonlar", Icons.campaign_outlined, Icons.campaign, () => const NoticesPage()),
     _Dest("To'lovlar", Icons.payments_outlined, Icons.payments, () => const PaymentsPage()),
     _Dest('Qarzdorlar', Icons.warning_amber_outlined, Icons.warning_amber, () => const DebtorsPage()),
     _Dest('Xarajatlar', Icons.receipt_long_outlined, Icons.receipt_long, () => const ExpensesPage()),
@@ -90,8 +93,8 @@ class _HomeShellState extends State<HomeShell> {
   static const sections = [
     _Section('ASOSIY', 0),
     _Section("O'QUV JARAYONI", 1),
-    _Section('MOLIYA', 7),
-    _Section('TIZIM', 11),
+    _Section('MOLIYA', 8),
+    _Section('TIZIM', 12),
   ];
 
   Widget _sidebar(BuildContext context, {VoidCallback? afterTap}) {
@@ -127,6 +130,25 @@ class _HomeShellState extends State<HomeShell> {
                 ]),
               ),
             ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+            child: Material(
+              color: Colors.white.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => openSearch(context),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  child: Row(children: [
+                    Icon(Icons.search, color: Colors.white60, size: 20),
+                    SizedBox(width: 10),
+                    Text('Qidirish...', style: TextStyle(color: Colors.white60)),
+                  ]),
+                ),
+              ),
+            ),
           ),
           Expanded(
             child: ListView(padding: const EdgeInsets.symmetric(horizontal: 12), children: [
@@ -221,6 +243,11 @@ class _HomeShellState extends State<HomeShell> {
           appBar: AppBar(
             title: Text(dests[index].label),
             actions: [
+              IconButton(
+                tooltip: 'Qidirish',
+                icon: const Icon(Icons.search),
+                onPressed: () => openSearch(context),
+              ),
               IconButton(
                 tooltip: "To'lov qabul qilish",
                 icon: const Icon(Icons.add_card),

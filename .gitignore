@@ -49,3 +49,4 @@ app.*.map.json
 tool/before/
 tool/after/
 tool/out/
+tool/v3/

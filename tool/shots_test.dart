@@ -88,6 +88,9 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Davomat').last);
     await t.pumpAndSettle();
+    await t.scrollUntilVisible(find.text('Ona tili 1-guruh').first, 300, scrollable: find.byType(Scrollable).first);
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -150));
+    await t.pumpAndSettle();
     await t.tap(find.text('Ona tili 1-guruh').first);
     await t.pumpAndSettle();
     await t.tap(find.textContaining('Abdu').first);

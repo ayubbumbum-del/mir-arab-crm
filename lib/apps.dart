@@ -295,169 +295,497 @@ class _StudentAppState extends State<StudentApp> {
     setState(() {});
   }
 
+  int tab = 0;
+
   @override
   Widget build(BuildContext context) {
     if (code.isEmpty || doc == null) {
       return CodeLoginPage(
         title: "Mir Arab O'quvchi",
-        subtitle: "To'lovlaringiz, darslaringiz va davomatingiz bir joyda",
+        subtitle: "To'lovlaringiz, darslaringiz, baholaringiz va davomatingiz bir joyda",
         icon: Icons.school,
         onSubmit: login,
       );
     }
     final d = doc!;
-    final bal = (d['balance'] as num? ?? 0).toInt();
-    final groups = (d['groups'] as List? ?? []).cast<Map>();
-    final pays = (d['payments'] as List? ?? []).cast<Map>();
-    final marks = (d['marks'] as List? ?? []).cast<Map>();
-    final att = (d['att'] as Map? ?? {});
-    final now = DateTime.now();
-    final today = groups.where((g) => (g['weekdays'] as List? ?? []).contains(now.weekday)).toList();
-    int pct(num came, num missed) => came + missed == 0 ? -1 : (came * 100 / (came + missed)).round();
-    final mPct = pct(att['monthCame'] ?? 0, att['monthMissed'] ?? 0);
-    final aPct = pct(att['came'] ?? 0, att['missed'] ?? 0);
-
+    final pages = [_home, _lessons, _payments, _profile];
+    final journal = (d['journal'] as List? ?? []).cast<Map>();
+    final yesterday = dayKey(DateTime.now().subtract(const Duration(days: 1)));
+    final newHw = journal.where((j) => '${j['hw'] ?? ''}'.isNotEmpty && '${j['date']}'.compareTo(yesterday) >= 0).length;
     return Scaffold(
       body: RefreshIndicator(
         onRefresh: refresh,
-        child: ListView(padding: EdgeInsets.zero, children: [
-          AppHeader(
-            subtitle: '${d['center'] ?? ''}',
-            title: '${d['name'] ?? ''}',
-            trailing: _menu(context, onRefresh: refresh, onLogout: logout),
-            bottom: _balanceCard(bal, d),
-          ),
+        child: ListView(key: ValueKey(tab), padding: EdgeInsets.zero, children: [
+          ...pages[tab](context, d),
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 4, 14, 30),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              if (loading) const LinearProgressIndicator(),
-              if (error != null)
-                Card(
-                  color: Colors.orange.withValues(alpha: 0.15),
-                  child: Padding(padding: const EdgeInsets.all(12), child: Text(error!)),
-                ),
-              if (today.isNotEmpty) ...[
-                _section(context, 'Bugun darsingiz bor'),
-                for (final g in today)
-                  Card(
-                    color: brandGold.withValues(alpha: 0.16),
-                    child: ListTile(
-                      leading: const CircleAvatar(backgroundColor: brandGold, child: Icon(Icons.alarm, color: brandDark)),
-                      title: Text('${g['name']}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                      subtitle: Text([
-                        if ('${g['time']}'.isNotEmpty) 'Soat ${g['time']}',
-                        if ('${g['room'] ?? ''}'.isNotEmpty) 'Xona: ${g['room']}',
-                        if ('${g['teacher']}'.isNotEmpty) '${g['teacher']}',
-                      ].join('  •  ')),
-                    ),
-                  ),
-              ],
-              _section(context, 'Davomat'),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(children: [
-                    Row(children: [
-                      Expanded(child: _ring(context, mPct, uzMonths[now.month - 1], att['monthMissed'] ?? 0)),
-                      Expanded(child: _ring(context, aPct, 'Jami', att['missed'] ?? 0)),
-                    ]),
-                    if (marks.isNotEmpty) ...[
-                      const SizedBox(height: 14),
-                      Wrap(spacing: 5, runSpacing: 5, children: [
-                        for (final m in marks.take(24))
-                          Tooltip(
-                            message: '${m['date']} • ${m['group']}',
-                            child: Container(
-                              width: 34,
-                              height: 34,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: (m['came'] == true ? Colors.green : Colors.red).withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Text('${m['date']}'.split('-').last,
-                                  style: TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 12,
-                                      color: m['came'] == true ? Colors.green.shade800 : Colors.red.shade800)),
-                            ),
-                          ),
-                      ]),
-                    ] else
-                      Padding(
-                        padding: const EdgeInsets.only(top: 10),
-                        child: Text("Hali davomat belgilanmagan", style: TextStyle(color: Theme.of(context).hintColor)),
-                      ),
-                  ]),
-                ),
+            padding: const EdgeInsets.fromLTRB(0, 6, 0, 24),
+            child: Text('Yangilangan: ${_ago(at)}',
+                textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12)),
+          ),
+        ]),
+      ),
+      bottomNavigationBar: PillNavBar(
+        selected: tab,
+        onTap: (i) => setState(() => tab = i),
+        items: [
+          const PillNavItem(Icons.home_outlined, Icons.home, 'Asosiy'),
+          PillNavItem(Icons.menu_book_outlined, Icons.menu_book, 'Darslar', badge: newHw > 0 && tab != 1 ? '!' : null),
+          const PillNavItem(Icons.account_balance_wallet_outlined, Icons.account_balance_wallet, "To'lov"),
+          const PillNavItem(Icons.person_outline, Icons.person, 'Profil'),
+        ],
+      ),
+    );
+  }
+
+  Widget _status() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (loading) const LinearProgressIndicator(),
+        if (error != null)
+          Card(
+            color: Colors.orange.withValues(alpha: 0.15),
+            child: Padding(padding: const EdgeInsets.all(12), child: Text(error!)),
+          ),
+      ]);
+
+  Widget _body(List<Widget> children) => Padding(
+        padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_status(), ...children]),
+      );
+
+  static int _pct(num came, num missed) => came + missed == 0 ? -1 : (came * 100 / (came + missed)).round();
+
+  static String _avgGrade(List<Map> journal) {
+    final g = [for (final j in journal) if (j['grade'] is num) (j['grade'] as num).toInt()];
+    if (g.isEmpty) return '—';
+    return (g.reduce((a, b) => a + b) / g.length).toStringAsFixed(1);
+  }
+
+  // ---------------------------------------------------------------- tab: home
+  List<Widget> _home(BuildContext context, Map<String, dynamic> d) {
+    final bal = (d['balance'] as num? ?? 0).toInt();
+    final groups = (d['groups'] as List? ?? []).cast<Map>();
+    final journal = (d['journal'] as List? ?? []).cast<Map>();
+    final notices = (d['notices'] as List? ?? []).cast<Map>();
+    final att = (d['att'] as Map? ?? {});
+    final now = DateTime.now();
+    final today = groups.where((g) => (g['weekdays'] as List? ?? []).contains(now.weekday)).toList()
+      ..sort((a, b) => '${a['time']}'.compareTo('${b['time']}'));
+    final hw = journal.where((j) => '${j['hw'] ?? ''}'.isNotEmpty).firstOrNull;
+    final mPct = _pct(att['monthCame'] ?? 0, att['monthMissed'] ?? 0);
+    // names are written "Surname Name": greet by the given name
+    final parts = '${d['name'] ?? ''}'.trim().split(RegExp(r'\s+'));
+    final first = parts.length >= 2 ? parts[1] : parts.first;
+    return [
+      AppHeader(
+        subtitle: '${d['center'] ?? ''}',
+        title: 'Assalomu alaykum,\n$first!',
+        trailing: _menu(context, onRefresh: refresh, onLogout: logout),
+        bottom: _balanceCard(bal, d),
+      ),
+      _body([
+        const SizedBox(height: 6),
+        Row(children: [
+          Expanded(child: _stat(context, Icons.fact_check, mPct < 0 ? '—' : '$mPct%', 'Davomat', brand)),
+          const SizedBox(width: 8),
+          Expanded(child: _stat(context, Icons.star, _avgGrade(journal), "O'rtacha baho", const Color(0xFFB7791F))),
+          const SizedBox(width: 8),
+          Expanded(child: _stat(context, Icons.groups, '${groups.length}', 'Guruh', const Color(0xFF3949AB))),
+        ]),
+        if (notices.isNotEmpty) ...[
+          _section(context, "E'lonlar"),
+          for (final n in notices.take(3)) _noticeCard(context, n),
+        ],
+        _section(context, today.isEmpty ? 'Bugun dars yo\'q' : 'Bugungi darslar'),
+        if (today.isEmpty)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(_nextLesson(groups), style: TextStyle(color: Theme.of(context).hintColor)),
+            ),
+          ),
+        for (final g in today) _todayCard(context, g),
+        if (hw != null) ...[
+          _section(context, 'Oxirgi uyga vazifa',
+              trailing: TextButton(onPressed: () => setState(() => tab = 1), child: const Text('Hammasi'))),
+          _lessonCard(context, hw, highlight: true),
+        ],
+      ]),
+    ];
+  }
+
+  String _nextLesson(List<Map> groups) {
+    final now = DateTime.now();
+    for (var i = 1; i <= 7; i++) {
+      final day = now.add(Duration(days: i));
+      final g = groups.where((g) => (g['weekdays'] as List? ?? []).contains(day.weekday)).toList()
+        ..sort((a, b) => '${a['time']}'.compareTo('${b['time']}'));
+      if (g.isNotEmpty) {
+        final when = i == 1 ? 'Ertaga' : uzWeekdays[day.weekday - 1];
+        return 'Keyingi dars: $when${'${g.first['time']}'.isEmpty ? '' : ', soat ${g.first['time']}'} — ${g.first['name']}';
+      }
+    }
+    return 'Dam oling! 🌿';
+  }
+
+  Widget _stat(BuildContext context, IconData i, String v, String label, Color c) => Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+          child: Column(children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+              child: Icon(i, color: c, size: 20),
+            ),
+            const SizedBox(height: 8),
+            FittedBox(child: Text(v, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900))),
+            Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 11.5, color: Theme.of(context).hintColor)),
+          ]),
+        ),
+      );
+
+  Widget _noticeCard(BuildContext context, Map n) => Card(
+        color: brandGold.withValues(alpha: 0.13),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(n['pinned'] == true ? Icons.push_pin : Icons.campaign, color: const Color(0xFF8A6A12)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${n['title']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                if ('${n['text'] ?? ''}'.isNotEmpty)
+                  Padding(padding: const EdgeInsets.only(top: 3), child: Text('${n['text']}')),
+                const SizedBox(height: 4),
+                Text(_ago(DateTime.tryParse('${n['date']}')),
+                    style: TextStyle(fontSize: 11.5, color: Theme.of(context).hintColor)),
+              ]),
+            ),
+          ]),
+        ),
+      );
+
+  Widget _todayCard(BuildContext context, Map g) => Card(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(children: [
+            Container(
+              width: 58,
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              decoration: BoxDecoration(color: brandGold, borderRadius: BorderRadius.circular(16)),
+              child: Column(children: [
+                const Icon(Icons.alarm, color: brandDark, size: 20),
+                Text('${g['time']}'.isEmpty ? '—' : '${g['time']}',
+                    style: const TextStyle(color: brandDark, fontWeight: FontWeight.w900)),
+              ]),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${g['name']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                if ('${g['teacher']}'.isNotEmpty)
+                  Text('${g['teacher']}', style: TextStyle(color: Theme.of(context).hintColor)),
+                if ('${g['room'] ?? ''}'.isNotEmpty)
+                  Text('Xona: ${g['room']}', style: TextStyle(color: Theme.of(context).hintColor)),
+              ]),
+            ),
+          ]),
+        ),
+      );
+
+  Widget _lessonCard(BuildContext context, Map j, {bool highlight = false}) {
+    final date = DateTime.tryParse('${j['date']}');
+    final came = j['came'];
+    final grade = j['grade'] is num ? (j['grade'] as num).toInt() : null;
+    final hint = Theme.of(context).hintColor;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            if (date != null)
+              Container(
+                width: 46,
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                decoration: BoxDecoration(color: brand.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
+                child: Column(children: [
+                  Text('${date.day}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: brand)),
+                  Text(uzMonths[date.month - 1].substring(0, 3), style: const TextStyle(fontSize: 11, color: brand)),
+                ]),
               ),
-              _section(context, 'Guruhlarim'),
-              if (groups.isEmpty) const Empty("Guruh yo'q"),
-              for (final g in groups)
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Row(children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                            color: courseColor('${g['course']}'.isEmpty ? '${g['name']}' : '${g['course']}'),
-                            borderRadius: BorderRadius.circular(14)),
-                        child: Text(RegExp(r'\d+').firstMatch('${g['name']}')?.group(0) ?? '•',
-                            style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('${g['name']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                          if ('${g['teacher']}'.isNotEmpty)
-                            Text("O'qituvchi: ${g['teacher']}", style: TextStyle(color: Theme.of(context).hintColor)),
-                          Text(
-                              [
-                                weekdaysText((g['weekdays'] as List? ?? []).map((e) => (e as num).toInt()).toList()),
-                                '${g['time']}',
-                              ].where((e) => e.isNotEmpty).join('  '),
-                              style: TextStyle(color: Theme.of(context).hintColor)),
-                        ]),
-                      ),
-                      if ((g['price'] as num? ?? 0) > 0)
-                        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                          Text(money(g['price'] as num), style: const TextStyle(fontWeight: FontWeight.w800)),
-                          Text('oyiga', style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor)),
-                        ]),
-                    ]),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${j['topic'] ?? j['group']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                Text(
+                    [if (date != null) uzWeekdays[date.weekday - 1], if (j['topic'] != null) '${j['group']}']
+                        .join('  •  '),
+                    style: TextStyle(color: hint, fontSize: 12.5)),
+              ]),
+            ),
+            if (came != null)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: (came == true ? Colors.green : Colors.red).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(came == true ? 'Keldi' : 'Kelmadi',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: came == true ? Colors.green.shade800 : Colors.red.shade800)),
+              ),
+            if (grade != null) ...[const SizedBox(width: 6), GradeButton(grade, size: 34)],
+          ]),
+          if ('${j['hw'] ?? ''}'.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: (highlight ? brandGold : brand).withValues(alpha: highlight ? 0.16 : 0.07),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.assignment_outlined, size: 18, color: brand),
+                const SizedBox(width: 8),
+                Expanded(child: Text('${j['hw']}', style: const TextStyle(height: 1.35))),
+              ]),
+            ),
+          ],
+          if ('${j['note'] ?? ''}'.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Row(children: [
+              Icon(Icons.chat_bubble_outline, size: 15, color: hint),
+              const SizedBox(width: 6),
+              Expanded(child: Text('${j['note']}', style: TextStyle(color: hint, fontStyle: FontStyle.italic))),
+            ]),
+          ],
+        ]),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------- tab: lessons
+  List<Widget> _lessons(BuildContext context, Map<String, dynamic> d) {
+    final journal = (d['journal'] as List? ?? []).cast<Map>();
+    final grades = [for (final j in journal) if (j['grade'] is num) (j['grade'] as num).toInt()];
+    return [
+      AppHeader(
+        subtitle: 'Darslar jurnali',
+        title: 'Mavzular, vazifalar\nva baholar',
+        trailing: _menu(context, onRefresh: refresh, onLogout: logout),
+        bottom: Row(children: [
+          _headChip(Icons.star, "O'rtacha: ${_avgGrade(journal)}"),
+          const SizedBox(width: 8),
+          _headChip(Icons.grade, 'Baholar: ${grades.length}'),
+        ]),
+      ),
+      _body([
+        const SizedBox(height: 8),
+        if (journal.isEmpty) const Empty("Hali darslar yozilmagan"),
+        for (final j in journal) _lessonCard(context, j),
+      ]),
+    ];
+  }
+
+  Widget _headChip(IconData i, String t) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(14)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(i, color: brandGold, size: 18),
+          const SizedBox(width: 6),
+          Text(t, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
+        ]),
+      );
+
+  // ---------------------------------------------------------------- tab: payments
+  List<Widget> _payments(BuildContext context, Map<String, dynamic> d) {
+    final bal = (d['balance'] as num? ?? 0).toInt();
+    final pays = (d['payments'] as List? ?? []).cast<Map>();
+    final groups = (d['groups'] as List? ?? []).cast<Map>();
+    final monthly = groups.fold<num>(0, (a, g) => a + (g['price'] as num? ?? 0));
+    return [
+      AppHeader(
+        subtitle: "To'lovlar",
+        title: 'Hisobingiz',
+        trailing: _menu(context, onRefresh: refresh, onLogout: logout),
+        bottom: _balanceCard(bal, d),
+      ),
+      _body([
+        const SizedBox(height: 6),
+        Row(children: [
+          Expanded(
+              child: _stat(context, Icons.calendar_month, money(monthly), "Oylik to'lov", const Color(0xFF3949AB))),
+          const SizedBox(width: 8),
+          Expanded(child: _stat(context, Icons.payments, money(d['paid'] as num? ?? 0), "Jami to'langan", brand)),
+        ]),
+        if (bal < 0)
+          Card(
+            color: Colors.red.withValues(alpha: 0.08),
+            margin: const EdgeInsets.only(top: 12),
+            child: ListTile(
+              leading: Icon(Icons.info_outline, color: Colors.red.shade700),
+              title: Text("${money(-bal)} to'lashingiz kerak"),
+              subtitle: const Text("To'lovni markazda naqd, karta, Click yoki Payme orqali qilishingiz mumkin."),
+            ),
+          ),
+        _section(context, "To'lovlar tarixi"),
+        if (pays.isEmpty) const Empty("Hali to'lov yo'q"),
+        if (pays.isNotEmpty)
+          Card(
+            child: Column(children: [
+              for (final p in pays)
+                ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: Colors.green.withValues(alpha: 0.12),
+                    child: Icon(Icons.check, color: Colors.green.shade700),
                   ),
+                  title: Text(money(p['amount'] as num), style: const TextStyle(fontWeight: FontWeight.w800)),
+                  subtitle: Text([
+                    fmtDate(DateTime.parse('${p['date']}')),
+                    '${p['method']}',
+                    '${p['group']}',
+                  ].where((e) => e.isNotEmpty).join('  •  ')),
                 ),
-              _section(context, "To'lovlar tarixi"),
-              if (pays.isEmpty) const Empty("Hali to'lov yo'q"),
-              if (pays.isNotEmpty)
-                Card(
-                  child: Column(children: [
-                    for (final p in pays)
-                      ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: Colors.green.withValues(alpha: 0.12),
-                          child: Icon(Icons.check, color: Colors.green.shade700),
-                        ),
-                        title: Text(money(p['amount'] as num), style: const TextStyle(fontWeight: FontWeight.w800)),
-                        subtitle: Text([
-                          fmtDate(DateTime.parse('${p['date']}')),
-                          '${p['method']}',
-                          '${p['group']}',
-                        ].where((e) => e.isNotEmpty).join('  •  ')),
-                      ),
-                  ]),
-                ),
-              const SizedBox(height: 14),
-              Text('Yangilangan: ${_ago(at)}',
-                  textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12)),
+            ]),
+          ),
+      ]),
+    ];
+  }
+
+  // ---------------------------------------------------------------- tab: profile
+  List<Widget> _profile(BuildContext context, Map<String, dynamic> d) {
+    final groups = (d['groups'] as List? ?? []).cast<Map>();
+    final marks = (d['marks'] as List? ?? []).cast<Map>();
+    final att = (d['att'] as Map? ?? {});
+    final now = DateTime.now();
+    final mPct = _pct(att['monthCame'] ?? 0, att['monthMissed'] ?? 0);
+    final aPct = _pct(att['came'] ?? 0, att['missed'] ?? 0);
+    final name = '${d['name'] ?? ''}';
+    final ini = name.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).take(2).map((e) => e[0]).join();
+    return [
+      AppHeader(
+        subtitle: '${d['center'] ?? ''}',
+        title: name,
+        trailing: _menu(context, onRefresh: refresh, onLogout: logout),
+        bottom: Row(children: [
+          CircleAvatar(
+            radius: 30,
+            backgroundColor: brandGold,
+            child: Text(ini.toUpperCase(),
+                style: const TextStyle(color: brandDark, fontSize: 22, fontWeight: FontWeight.w900)),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if ('${d['phone'] ?? ''}'.isNotEmpty)
+                Text('${d['phone']}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+              Text('Kod: ${prettyCode(code).substring(0, 3)}••-•••••',
+                  style: const TextStyle(color: Colors.white60, fontSize: 12.5)),
             ]),
           ),
         ]),
       ),
-    );
+      _body([
+        _section(context, 'Davomat'),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(children: [
+              Row(children: [
+                Expanded(child: _ring(context, mPct, uzMonths[now.month - 1], att['monthMissed'] ?? 0)),
+                Expanded(child: _ring(context, aPct, 'Jami', att['missed'] ?? 0)),
+              ]),
+              if (marks.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Wrap(spacing: 5, runSpacing: 5, children: [
+                  for (final m in marks.take(24))
+                    Tooltip(
+                      message: '${m['date']} • ${m['group']}',
+                      child: Container(
+                        width: 34,
+                        height: 34,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: (m['came'] == true ? Colors.green : Colors.red).withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text('${m['date']}'.split('-').last,
+                            style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12,
+                                color: m['came'] == true ? Colors.green.shade800 : Colors.red.shade800)),
+                      ),
+                    ),
+                ]),
+              ],
+            ]),
+          ),
+        ),
+        _section(context, 'Guruhlarim'),
+        if (groups.isEmpty) const Empty("Guruh yo'q"),
+        for (final g in groups)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                      color: courseColor('${g['course']}'.isEmpty ? '${g['name']}' : '${g['course']}'),
+                      borderRadius: BorderRadius.circular(14)),
+                  child: Text(RegExp(r'\d+').firstMatch('${g['name']}')?.group(0) ?? '•',
+                      style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${g['name']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                    if ('${g['teacher']}'.isNotEmpty)
+                      Text("O'qituvchi: ${g['teacher']}", style: TextStyle(color: Theme.of(context).hintColor)),
+                    Text(
+                        [
+                          weekdaysText((g['weekdays'] as List? ?? []).map((e) => (e as num).toInt()).toList()),
+                          '${g['time']}',
+                        ].where((e) => e.isNotEmpty).join('  '),
+                        style: TextStyle(color: Theme.of(context).hintColor)),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+        _section(context, 'Sozlamalar'),
+        Card(
+          child: Column(children: [
+            SwitchListTile(
+              secondary: const Icon(Icons.dark_mode_outlined),
+              title: const Text("Qorong'i rejim"),
+              value: _dark.value,
+              onChanged: (v) => setState(() => _dark.value = v),
+            ),
+            ListTile(
+              leading: const Icon(Icons.refresh),
+              title: const Text('Yangilash'),
+              onTap: refresh,
+            ),
+            ListTile(
+              leading: const Icon(Icons.logout),
+              title: const Text('Chiqish'),
+              onTap: () async {
+                if (await confirm(context, "Ilovadan chiqilsinmi? Qayta kirish uchun kod kerak bo'ladi.")) logout();
+              },
+            ),
+          ]),
+        ),
+      ]),
+    ];
   }
 
   Widget _balanceCard(int bal, Map d) {
@@ -545,6 +873,12 @@ class _TeacherAppState extends State<TeacherApp> {
   String? error;
   Timer? _t;
   Map<String, String> _base = {}; // attendance key -> json, as loaded into the store
+  Map<String, String> _baseL = {}; // lesson key -> json
+  /// lesson keys changed here but not yet sent
+  Set<String> get pendingL => {...((widget.box.data['pendingL'] as List?) ?? []).map((e) => '$e')};
+  set pendingL(Set<String> v) => widget.box.data['pendingL'] = v.toList();
+  Map<String, Lesson> get _savedL => ((widget.box.data['lessonsL'] as Map?) ?? {})
+      .map((k, v) => MapEntry('$k', Lesson.fromJson(v as Map)));
 
   @override
   void initState() {
@@ -584,6 +918,19 @@ class _TeacherAppState extends State<TeacherApp> {
     pending.forEach((k, v) => att[k] = {...?att[k], ...v});
     store.attendance = att;
     _base = {for (final e in att.entries) e.key: jsonEncode(e.value)};
+    final ls = <String, Lesson>{
+      for (final e in ((i['lessons'] as Map?) ?? {}).entries) '${e.key}': Lesson.fromJson(e.value as Map),
+    };
+    final saved = _savedL;
+    for (final k in pendingL) {
+      if (saved[k] == null || saved[k]!.isEmpty) {
+        ls.remove(k);
+      } else {
+        ls[k] = saved[k]!;
+      }
+    }
+    store.lessons = ls;
+    _baseL = {for (final e in ls.entries) e.key: jsonEncode(e.value.toJson())};
     store.save(fromSync: true);
   }
 
@@ -597,20 +944,51 @@ class _TeacherAppState extends State<TeacherApp> {
       }
     }
     pending = p;
+    final pl = pendingL;
+    final saved = _savedL;
+    for (final k in {...store.lessons.keys, ..._baseL.keys}) {
+      final j = jsonEncode(store.lessons[k]?.toJson() ?? {});
+      if ((_baseL[k] ?? '{}') != j) {
+        pl.add(k);
+        saved[k] = store.lessons[k] ?? Lesson();
+        _baseL[k] = j;
+      }
+    }
+    pendingL = pl;
+    widget.box.data['lessonsL'] = saved.map((k, v) => MapEntry(k, v.toJson()));
     widget.box.save();
     _send();
   }
 
   Future<void> _send() async {
     final p = pending;
-    if (p.isEmpty) return;
+    final pl = pendingL;
+    if (p.isEmpty && pl.isEmpty) return;
+    // send whole entries: the current attendance and lesson of every changed day
+    final keys = {...p.keys, ...pl};
+    final marks = {for (final k in keys) if ((store.attendance[k] ?? p[k]) != null) k: (store.attendance[k] ?? p[k])!};
+    final saved = _savedL;
+    final lessons = {
+      for (final k in keys)
+        if (pl.contains(k) || store.lessons[k] != null) k: (pl.contains(k) ? saved[k] : store.lessons[k]) ?? Lesson(),
+    };
     try {
-      await widget.client.sendMarks(code, p);
+      await widget.client.sendMarks(code, marks, lessons: lessons);
       final now = pending;
       p.forEach((k, v) {
         if (jsonEncode(now[k]) == jsonEncode(v)) now.remove(k);
       });
       pending = now;
+      final nowL = pendingL;
+      final savedNow = _savedL;
+      for (final k in pl) {
+        if (jsonEncode(savedNow[k]?.toJson()) == jsonEncode(saved[k]?.toJson())) {
+          nowL.remove(k);
+          savedNow.remove(k);
+        }
+      }
+      pendingL = nowL;
+      widget.box.data['lessonsL'] = savedNow.map((k, v) => MapEntry(k, v.toJson()));
       await widget.box.save();
       error = null;
     } catch (e) {
@@ -623,7 +1001,7 @@ class _TeacherAppState extends State<TeacherApp> {
     try {
       final d = await widget.client.teacher(c);
       if (d == null) return 'Bunday kod topilmadi. Kodni tekshiring.';
-      widget.box.data = {'code': c, 'info': d, 'at': DateTime.now().toIso8601String(), 'pending': {}};
+      widget.box.data = {'code': c, 'info': d, 'at': DateTime.now().toIso8601String(), 'pending': {}, 'pendingL': []};
       await widget.box.save();
       _fill();
       setState(() {});
@@ -659,6 +1037,7 @@ class _TeacherAppState extends State<TeacherApp> {
     store.groups = [];
     store.students = [];
     store.attendance = {};
+    store.lessons = {};
     setState(() {});
   }
 
@@ -680,17 +1059,19 @@ class _TeacherAppState extends State<TeacherApp> {
         final groups = [...store.groups]..sort((a, b) => a.time.compareTo(b.time));
         final todays = groups.where((g) => g.weekdays.contains(now.weekday)).toList();
         final done = todays.where((g) => store.attendance.containsKey('${g.id}|$dk')).length;
-        final waiting = pending.length;
+        final waiting = {...pending.keys, ...pendingL}.length;
+        final notices = ((info!['notices'] as List?) ?? []).cast<Map>();
 
         Widget tile(Group g) {
           final m = store.attendance['${g.id}|$dk'];
           final absent = m == null ? 0 : m.values.where((v) => !v).length;
           final isToday = g.weekdays.contains(now.weekday);
+          final topic = store.lessons['${g.id}|$dk']?.topic ?? '';
           return GroupTile(
             g,
             lines: [
               [weekdaysText(g.weekdays), g.time].where((e) => e.isNotEmpty).join(' '),
-              "${store.studentsOf(g.id).length} o'quvchi",
+              if (isToday && topic.isNotEmpty) topic else "${store.studentsOf(g.id).length} o'quvchi",
             ],
             badge: !isToday
                 ? null
@@ -733,6 +1114,10 @@ class _TeacherAppState extends State<TeacherApp> {
                         trailing: IconButton(icon: const Icon(Icons.refresh), onPressed: refresh),
                       ),
                     ),
+                  if (notices.isNotEmpty) ...[
+                    _section(context, "E'lonlar"),
+                    for (final n in notices.take(3)) _noticeTile(context, n),
+                  ],
                   _section(context, 'Bugungi darslar'),
                   if (todays.isEmpty)
                     Card(
@@ -760,6 +1145,15 @@ class _TeacherAppState extends State<TeacherApp> {
       },
     );
   }
+
+  Widget _noticeTile(BuildContext context, Map n) => Card(
+        color: brandGold.withValues(alpha: 0.13),
+        child: ListTile(
+          leading: Icon(n['pinned'] == true ? Icons.push_pin : Icons.campaign, color: const Color(0xFF8A6A12)),
+          title: Text('${n['title']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: '${n['text'] ?? ''}'.isEmpty ? null : Text('${n['text']}'),
+        ),
+      );
 
   Widget _chip(IconData i, String t) => Flexible(
         child: Container(

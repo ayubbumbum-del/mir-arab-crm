@@ -43,5 +43,21 @@ void main() {
     await cb.sync();
     expect(a.students.length, 1);
     expect(b.students.length, 1);
+
+    // lessons and announcements sync too, under /centers/extra (older versions read only /centers/main)
+    await Future.delayed(const Duration(milliseconds: 5));
+    a.lessons['g1|2026-12-21'] = Lesson(topic: 'Alifbo', homework: '3-mashq', grades: {'s1': 5});
+    a.notices.add(Notice(id: 'n1', title: 'Imtihon'));
+    await ca.sync();
+    await cb.sync();
+    expect(cb.lastError, isNull);
+    expect(b.lessons['g1|2026-12-21']!.grades, {'s1': 5});
+    expect(b.notices.single.title, 'Imtihon');
+    await Future.delayed(const Duration(milliseconds: 5));
+    b.lessons.clear();
+    await cb.sync();
+    await ca.sync();
+    expect(a.lessons, isEmpty);
+    expect(a.notices.length, 1);
   });
 }

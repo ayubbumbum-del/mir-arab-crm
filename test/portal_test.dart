@@ -46,6 +46,29 @@ void main() {
     final sd2 = await client.student(s.portalCode);
     expect((sd2!['marks'] as List).length, 1);
 
+    // lesson topic, homework and grades from the teacher app
+    await client.sendMarks(t.portalCode, {key: {'s1': true, 's2': false}},
+        lessons: {key: Lesson(topic: 'Alifbo', homework: '5-mashq', grades: {'s1': 5, 's2': 3})});
+    store.notices.add(Notice(id: 'n1', title: 'Imtihon'));
+    store.notices.add(Notice(id: 'n2', title: 'Ustozlar yig\'ilishi', to: 'teachers'));
+    await pub.run(url, 'tok');
+    expect(store.lessons[key]!.grades, {'s1': 5, 's2': 3});
+    final sd3 = await client.student(s.portalCode);
+    final j = (sd3!['journal'] as List).first as Map;
+    expect(j['topic'], 'Alifbo');
+    expect(j['hw'], '5-mashq');
+    expect(j['grade'], 5); // own grade only
+    expect(sd3.toString().contains("'s2'"), isFalse);
+    expect([for (final n in sd3['notices'] as List) n['title']], ['Imtihon']);
+    final td2 = await client.teacher(t.portalCode);
+    expect((td2!['notices'] as List).length, 2);
+    expect((td2['lessons'] as Map)[key]['t'], 'Alifbo');
+    // clearing the lesson in the teacher app removes it
+    await client.sendMarks(t.portalCode, {key: {'s1': true, 's2': false}}, lessons: {key: Lesson()});
+    await pub.run(url, 'tok');
+    expect(store.lessons.containsKey(key), isFalse);
+    expect(store.attendance[key], {'s1': true, 's2': false});
+
     // removing the code deletes the document
     final old = s.portalCode;
     s.portalCode = '';

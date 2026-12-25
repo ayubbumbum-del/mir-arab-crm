@@ -196,6 +196,47 @@ class Lead {
       createdAt: DateTime.tryParse(j['createdAt'] ?? ''));
 }
 
+/// What happened in one lesson: topic, homework, grades (1-5) and notes per student.
+class Lesson {
+  String topic, homework;
+  Map<String, int> grades;
+  Map<String, String> notes;
+  Lesson({this.topic = '', this.homework = '', Map<String, int>? grades, Map<String, String>? notes})
+      : grades = grades ?? {},
+        notes = notes ?? {};
+  bool get isEmpty => topic.isEmpty && homework.isEmpty && grades.isEmpty && notes.isEmpty;
+  Map<String, dynamic> toJson() => {
+        if (topic.isNotEmpty) 't': topic,
+        if (homework.isNotEmpty) 'hw': homework,
+        if (grades.isNotEmpty) 'g': grades,
+        if (notes.isNotEmpty) 'n': notes,
+      };
+  factory Lesson.fromJson(Map j) => Lesson(
+        topic: '${j['t'] ?? ''}',
+        homework: '${j['hw'] ?? ''}',
+        grades: ((j['g'] as Map?) ?? {}).map((k, v) => MapEntry('$k', (v as num).toInt())),
+        notes: ((j['n'] as Map?) ?? {}).map((k, v) => MapEntry('$k', '$v')),
+      );
+}
+
+const noticeAudiences = {'all': 'Hammaga', 'students': "O'quvchilarga", 'teachers': "O'qituvchilarga"};
+
+/// An announcement shown in the student and/or teacher apps.
+/// [to] is 'all', 'students', 'teachers' or a group id.
+class Notice {
+  String id, title, text, to;
+  DateTime date;
+  bool pinned;
+  Notice({required this.id, required this.title, this.text = '', this.to = 'all', DateTime? date, this.pinned = false})
+      : date = date ?? DateTime.now();
+  Map<String, dynamic> toJson() =>
+      {'id': id, 'title': title, 'text': text, 'to': to, 'date': date.toIso8601String(), 'pinned': pinned};
+  factory Notice.fromJson(Map j) => Notice(
+      id: j['id'], title: j['title'] ?? '', text: j['text'] ?? '', to: j['to'] ?? 'all',
+      date: DateTime.tryParse(j['date'] ?? ''), pinned: j['pinned'] == true);
+  Map<String, dynamic> toPortal() => {'title': title, 'text': text, 'date': date.toIso8601String(), 'pinned': pinned};
+}
+
 String dayKey(DateTime d) => '${monthKey(d)}-${d.day.toString().padLeft(2, '0')}';
 
 class Store extends ChangeNotifier {
@@ -207,6 +248,9 @@ class Store extends ChangeNotifier {
   List<Student> students = [];
   List<Payment> payments = [];
   List<Expense> expenses = [];
+  /// lessons['groupId|yyyy-MM-dd'] = topic, homework, grades
+  Map<String, Lesson> lessons = {};
+  List<Notice> notices = [];
   String centerName = 'Mir Arab';
   String adminPin = '';
   File? _file;
@@ -238,6 +282,8 @@ class Store extends ChangeNotifier {
     leads = ((j['leads'] ?? []) as List).map((e) => Lead.fromJson(e)).toList();
     attendance = ((j['attendance'] ?? {}) as Map).map((k, v) =>
         MapEntry(k as String, (v as Map).map((a, b) => MapEntry(a as String, b as bool))));
+    lessons = ((j['lessons'] ?? {}) as Map).map((k, v) => MapEntry(k as String, Lesson.fromJson(v as Map)));
+    notices = ((j['notices'] ?? []) as List).map((e) => Notice.fromJson(e)).toList();
   }
 
   int absences(String studentId, {String? month, String? groupId}) => attendance.entries
@@ -259,6 +305,8 @@ class Store extends ChangeNotifier {
         'expenses': expenses.map((e) => e.toJson()).toList(),
         'leads': leads.map((e) => e.toJson()).toList(),
         'attendance': attendance,
+        'lessons': lessons.map((k, v) => MapEntry(k, v.toJson())),
+        'notices': notices.map((e) => e.toJson()).toList(),
       };
 
   /// Called after every local change (used by cloud sync).

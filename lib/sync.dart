@@ -182,9 +182,17 @@ class CloudSync extends ChangeNotifier {
     add('expenses', store.expenses);
     add('leads', store.leads);
     store.attendance.forEach((k, v) => out['attendance/${_attKey(k)}'] = {'k': k, 'm': v});
+    // newer data lives in the "extra" node, so older app versions (which read only "main") leave it alone
+    store.lessons.forEach((k, v) {
+      if (!v.isEmpty) out['lessons/${_attKey(k)}'] = {'k': k, ...v.toJson()};
+    });
+    add('notices', store.notices);
     out['meta/center'] = {'centerName': store.centerName, 'adminPin': store.adminPin};
     return out;
   }
+
+  /// Collections stored under /centers/extra instead of /centers/main.
+  static const extraCols = {'lessons', 'notices'};
 
   // Firebase keys cannot contain . $ # [ ] /
   String _attKey(String k) => k.replaceAll(RegExp(r'[.$#\[\]/]'), '_');
@@ -202,6 +210,10 @@ class CloudSync extends ChangeNotifier {
       for (final a in of('attendance'))
         a['k'] as String: (a['m'] as Map).map((x, y) => MapEntry(x as String, y as bool)),
     };
+    store.lessons = {
+      for (final a in of('lessons')) a['k'] as String: Lesson.fromJson(a),
+    };
+    store.notices = of('notices').map(Notice.fromJson).toList();
     final meta = recs['meta/center'];
     if (meta is Map && meta['centerName'] != null) store.centerName = meta['centerName'];
     if (meta is Map) store.adminPin = '${meta['adminPin'] ?? ''}';
@@ -218,6 +230,7 @@ class CloudSync extends ChangeNotifier {
     try {
       final token = await _token();
       final base = '$dbUrl/centers/main';
+      final extraBase = '$dbUrl/centers/extra';
       final now = DateTime.now().millisecondsSinceEpoch;
 
       // 1. local state with timestamps
@@ -243,18 +256,20 @@ class CloudSync extends ChangeNotifier {
       }
 
       // 2. remote state
-      final r = await http.get(Uri.parse('$base.json?auth=$token'));
-      if (r.statusCode != 200) throw _dbError(r);
-      final remoteRaw = jsonDecode(r.body);
       final remote = <String, Map>{};
-      if (remoteRaw is Map) {
-        remoteRaw.forEach((col, items) {
-          if (items is Map) {
-            items.forEach((id, rec) {
-              if (rec is Map) remote['$col/$id'] = rec;
-            });
-          }
-        });
+      for (final node in [base, extraBase]) {
+        final r = await http.get(Uri.parse('$node.json?auth=$token'));
+        if (r.statusCode != 200) throw _dbError(r);
+        final remoteRaw = jsonDecode(r.body);
+        if (remoteRaw is Map) {
+          remoteRaw.forEach((col, items) {
+            if (items is Map && (node == base) != extraCols.contains(col)) {
+              items.forEach((id, rec) {
+                if (rec is Map) remote['$col/$id'] = rec;
+              });
+            }
+          });
+        }
       }
 
       // 3. merge, newest wins
@@ -294,8 +309,11 @@ class CloudSync extends ChangeNotifier {
       }
 
       // 4. upload
-      if (push.isNotEmpty) {
-        final p = await http.patch(Uri.parse('$base.json?auth=$token'), body: jsonEncode(push));
+      final pushMain = <String, dynamic>{}, pushExtra = <String, dynamic>{};
+      push.forEach((k, v) => (extraCols.contains(k.split('/').first) ? pushExtra : pushMain)[k] = v);
+      for (final (node, body) in [(base, pushMain), (extraBase, pushExtra)]) {
+        if (body.isEmpty) continue;
+        final p = await http.patch(Uri.parse('$node.json?auth=$token'), body: jsonEncode(body));
         if (p.statusCode != 200) throw _dbError(p);
       }
 

@@ -11,6 +11,7 @@ import 'features.dart';
 import 'mobile.dart';
 import 'main.dart' show store, cloud, brand;
 import 'sync.dart' show defaultApiKey, defaultDbUrl;
+import 'v3.dart';
 
 // ===================================================== helpers
 
@@ -1223,6 +1224,11 @@ class _DebtorsPageState extends State<DebtorsPage> {
       actions: [
         Flexible(child: SearchBox(onChanged: (v) => setState(() => q = v))),
         IconButton(
+          tooltip: 'Hammaga SMS eslatma',
+          icon: const Icon(Icons.sms_outlined),
+          onPressed: () => remindAllDebtors(context),
+        ),
+        IconButton(
           tooltip: 'Excelga eksport',
           icon: const Icon(Icons.file_download_outlined),
           onPressed: () => exportDebtors(context),
@@ -2209,8 +2215,84 @@ class _AttendancePageState extends State<AttendancePage> {
     _load();
   }
 
+  final topic = TextEditingController(), homework = TextEditingController();
+  Map<String, int> grades = {};
+  Map<String, String> notes = {};
+
   void _load() {
     marks = Map.of(store.attendance[key] ?? {});
+    final l = store.lessons[key];
+    topic.text = l?.topic ?? '';
+    homework.text = l?.homework ?? '';
+    grades = Map.of(l?.grades ?? {});
+    notes = Map.of(l?.notes ?? {});
+  }
+
+  @override
+  void dispose() {
+    topic.dispose();
+    homework.dispose();
+    super.dispose();
+  }
+
+  Future<void> _gradeSheet(Student s) async {
+    final note = TextEditingController(text: notes[s.id] ?? '');
+    final r = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(ctx).bottom),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(s.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          Text('Bugungi baho', style: TextStyle(color: Theme.of(ctx).hintColor)),
+          const SizedBox(height: 14),
+          Row(children: [
+            for (var g = 1; g <= 5; g++)
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: gradeColor(g).withValues(alpha: grades[s.id] == g ? 1 : 0.16),
+                      foregroundColor: grades[s.id] == g ? Colors.white : gradeColor(g),
+                      minimumSize: const Size.fromHeight(56),
+                      textStyle: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+                    ),
+                    onPressed: () => Navigator.pop(ctx, g),
+                    child: Text('$g'),
+                  ),
+                ),
+              ),
+          ]),
+          const SizedBox(height: 14),
+          TextField(
+            controller: note,
+            decoration: const InputDecoration(labelText: 'Izoh (ixtiyoriy)', prefixIcon: Icon(Icons.edit_note)),
+          ),
+          const SizedBox(height: 12),
+          Row(children: [
+            TextButton.icon(
+              onPressed: () => Navigator.pop(ctx, 0),
+              icon: const Icon(Icons.clear),
+              label: const Text("Bahoni o'chirish"),
+            ),
+            const Spacer(),
+            FilledButton(onPressed: () => Navigator.pop(ctx, -1), child: const Text('Tayyor')),
+          ]),
+        ]),
+      ),
+    );
+    setState(() {
+      if (r == 0) grades.remove(s.id);
+      if (r != null && r > 0) grades[s.id] = r;
+      if (note.text.trim().isEmpty) {
+        notes.remove(s.id);
+      } else {
+        notes[s.id] = note.text.trim();
+      }
+    });
   }
 
   void _setDate(DateTime d) => setState(() {
@@ -2251,9 +2333,16 @@ class _AttendancePageState extends State<AttendancePage> {
                 ? null
                 : () async {
                     store.attendance[key] = {for (final s in studs) s.id: marks[s.id] ?? true};
+                    final l = Lesson(
+                        topic: topic.text.trim(), homework: homework.text.trim(), grades: grades, notes: notes);
+                    if (l.isEmpty) {
+                      store.lessons.remove(key);
+                    } else {
+                      store.lessons[key] = l;
+                    }
                     await store.save();
                     if (context.mounted) {
-                      toast(context, 'Davomat saqlandi');
+                      toast(context, 'Dars saqlandi');
                       setState(() {});
                     }
                   },
@@ -2305,6 +2394,35 @@ class _AttendancePageState extends State<AttendancePage> {
                   ),
                 ],
               ),
+            ),
+          ),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  const Icon(Icons.menu_book, color: brand, size: 20),
+                  const SizedBox(width: 8),
+                  const Text('Dars', style: TextStyle(fontWeight: FontWeight.w800)),
+                  const Spacer(),
+                  if (grades.isNotEmpty)
+                    Text("Baho qo'yildi: ${grades.length}",
+                        style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12)),
+                ]),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: topic,
+                  decoration: const InputDecoration(labelText: 'Mavzu', isDense: true, prefixIcon: Icon(Icons.title)),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: homework,
+                  minLines: 1,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                      labelText: 'Uyga vazifa', isDense: true, prefixIcon: Icon(Icons.assignment_outlined)),
+                ),
+              ]),
             ),
           ),
           const SizedBox(height: 6),
@@ -2360,8 +2478,17 @@ class _AttendancePageState extends State<AttendancePage> {
                 child: Text('$n.', style: TextStyle(color: Theme.of(context).hintColor)),
               ),
               Expanded(
-                child: Text(s.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(s.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+                  if (notes[s.id] != null)
+                    Text(notes[s.id]!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
+                ]),
               ),
+              GradeButton(grades[s.id], onTap: () => _gradeSheet(s)),
+              const SizedBox(width: 6),
               AnimatedContainer(
                 duration: const Duration(milliseconds: 150),
                 constraints: const BoxConstraints(minWidth: 96),
@@ -2382,6 +2509,46 @@ class _AttendancePageState extends State<AttendancePage> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+Color gradeColor(int g) => switch (g) {
+      5 => const Color(0xFF15803D),
+      4 => const Color(0xFF0F7A64),
+      3 => const Color(0xFFD97706),
+      _ => const Color(0xFFDC2626),
+    };
+
+/// Small round grade badge; shows a star outline when there is no grade.
+class GradeButton extends StatelessWidget {
+  final int? grade;
+  final VoidCallback? onTap;
+  final double size;
+  const GradeButton(this.grade, {super.key, this.onTap, this.size = 38});
+  @override
+  Widget build(BuildContext context) {
+    final g = grade;
+    final c = g == null ? Theme.of(context).hintColor : gradeColor(g);
+    return Tooltip(
+      message: 'Baho',
+      child: InkResponse(
+        onTap: onTap,
+        radius: size * 0.7,
+        child: Container(
+          width: size,
+          height: size,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: g == null ? null : c.withValues(alpha: 0.15),
+            shape: BoxShape.circle,
+            border: Border.all(color: c.withValues(alpha: g == null ? 0.35 : 0.6), width: 1.5),
+          ),
+          child: g == null
+              ? Icon(Icons.star_outline, size: size * 0.5, color: c)
+              : Text('$g', style: TextStyle(color: c, fontWeight: FontWeight.w900, fontSize: size * 0.45)),
         ),
       ),
     );

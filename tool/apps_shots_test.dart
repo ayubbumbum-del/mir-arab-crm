@@ -20,6 +20,7 @@ Future<void> _font(String family, List<String> files) async {
 class MemClient extends PortalClient {
   final Store admin;
   final sent = <String, Map<String, bool>>{};
+  final sentL = <String, Lesson>{};
   MemClient(this.admin) : super('mem');
   Map<String, dynamic>? _round(Map<String, dynamic>? m) => m == null ? null : jsonDecode(jsonEncode(m));
   @override
@@ -33,7 +34,10 @@ class MemClient extends PortalClient {
     return t == null ? null : _round(teacherDoc(admin, t));
   }
   @override
-  Future<void> sendMarks(String code, Map<String, Map<String, bool>> marks) async => sent.addAll(marks);
+  Future<void> sendMarks(String code, Map<String, Map<String, bool>> marks, {Map<String, Lesson> lessons = const {}}) async {
+    sent.addAll(marks);
+    sentL.addAll(lessons);
+  }
 }
 
 void main() {
@@ -58,6 +62,21 @@ void main() {
     }
     final s = admin.students.firstWhere((s) => s.enrollments.length >= 2);
     s.portalCode = 'AAAAABBBBB';
+    final topics = ['Alifbo: ب ت ث', 'Fe\'l zamonlari', 'Ot va sifat', 'Matn o\'qish', 'Lug\'at: oila'];
+    var i = 0;
+    for (final e in s.enrollments) {
+      for (final k in admin.attendance.keys.where((k) => k.startsWith('${e.groupId}|')).toList()..sort()) {
+        i++;
+        admin.lessons[k] = Lesson(
+            topic: topics[i % topics.length],
+            homework: i % 2 == 0 ? '12-betdagi 3-4 mashqlar, 10 ta yangi so\'zni yodlash' : '',
+            grades: {s.id: 3 + i % 3},
+            notes: i % 4 == 0 ? {s.id: 'Yaxshi tayyorlangan, faol qatnashdi'} : {});
+      }
+    }
+    admin.notices.add(Notice(id: 'n1', title: 'Imtihon shanba kuni', text: 'Shanba soat 10:00 da oraliq imtihon bo\'ladi.', pinned: true));
+    admin.notices.add(Notice(id: 'n2', title: 'Yangi yil bayrami', text: '1-2 yanvar dam olish kunlari.', to: 'students'));
+    admin.notices.add(Notice(id: 'n3', title: 'Faqat ustozlarga', to: 'teachers'));
     admin.payments.add(Payment(id: 'p1', studentId: s.id, groupId: s.enrollments.first.groupId, amount: 400000,
         date: now.subtract(const Duration(days: 3)), method: 'Click'));
     final t = admin.teachers.firstWhere((t) => t.name.contains('Rustamov'));
@@ -84,8 +103,18 @@ void main() {
     await t.enterText(find.byType(TextField), 'aaaaa-bbbbb');
     await t.tap(find.text('Kirish'));
     await shot(t, 's2_home');
+    expect(find.text('Faqat ustozlarga'), findsNothing);
+    expect(find.text('Imtihon shanba kuni'), findsOneWidget);
     await t.drag(find.byType(ListView).first, const Offset(0, -900));
     await shot(t, 's3_home_more');
+    await t.tap(find.text('Darslar'));
+    await shot(t, 's4_lessons');
+    await t.tap(find.text("To'lov"));
+    await shot(t, 's5_payments');
+    await t.tap(find.text('Profil'));
+    await shot(t, 's6_profile');
+    await t.drag(find.byType(ListView).first, const Offset(0, -1200));
+    await shot(t, 's7_profile_more');
     final mp = box.data['doc'] as Map;
     expect(mp.toString().contains('+998'), isTrue); // own phone only
   });
@@ -104,10 +133,23 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text(store.studentsOf(store.groups.first.id).first.name)); // first student row
     await t.pump();
+    await t.enterText(find.widgetWithText(TextField, 'Mavzu'), 'Kesim va ega');
+    await t.enterText(find.widgetWithText(TextField, 'Uyga vazifa'), '25-mashq');
+    await t.tap(find.byTooltip('Baho').at(1));
+    await t.pumpAndSettle();
+    await shot(t, 't2b_grade');
+    await t.tap(find.text('5'));
+    await t.pumpAndSettle();
     await t.tap(find.textContaining('Saqlash'));
     await shot(t, 't2_attendance');
     expect(c.sent.isNotEmpty, isTrue);
     expect(c.sent.values.first.values.where((v) => !v).length, 1);
+    final l = c.sentL.values.first;
+    expect(l.topic, 'Kesim va ega');
+    expect(l.homework, '25-mashq');
+    expect(l.grades.values, [5]);
+    // the teacher app keeps nothing pending after a successful send
+    expect(box.data['pendingL'], isEmpty);
     await t.tap(find.byTooltip('Haftalik jurnal'));
     await shot(t, 't3_week');
   });

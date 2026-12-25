@@ -89,6 +89,28 @@ Map<String, dynamic> studentDoc(Store store, Student s) {
     marks.add({'date': p.last, 'group': store.group(p.first)?.name ?? '', 'came': v[s.id]});
   });
   marks.sort((a, b) => (b['date'] as String).compareTo(a['date'] as String));
+  // lesson journal: every lesson of the student's groups that has attendance or lesson notes
+  final gids = {for (final e in s.enrollments) e.groupId};
+  final since = dayKey(now.subtract(const Duration(days: 120)));
+  final jkeys = <String>{
+    for (final k in store.attendance.keys)
+      if (store.attendance[k]!.containsKey(s.id)) k,
+    for (final k in store.lessons.keys)
+      if (gids.contains(k.split('|').first)) k,
+  }.where((k) => k.split('|').last.compareTo(since) >= 0).toList()
+    ..sort((a, b) => b.split('|').last.compareTo(a.split('|').last));
+  final journal = [
+    for (final k in jkeys.take(60))
+      {
+        'date': k.split('|').last,
+        'group': store.group(k.split('|').first)?.name ?? '',
+        if (store.attendance[k]?[s.id] != null) 'came': store.attendance[k]![s.id],
+        if ((store.lessons[k]?.topic ?? '').isNotEmpty) 'topic': store.lessons[k]!.topic,
+        if ((store.lessons[k]?.homework ?? '').isNotEmpty) 'hw': store.lessons[k]!.homework,
+        if (store.lessons[k]?.grades[s.id] != null) 'grade': store.lessons[k]!.grades[s.id],
+        if ((store.lessons[k]?.notes[s.id] ?? '').isNotEmpty) 'note': store.lessons[k]!.notes[s.id],
+      }
+  ];
   final m = store.attendanceStat(studentId: s.id, month: month);
   final all = store.attendanceStat(studentId: s.id);
   return {
@@ -111,7 +133,20 @@ Map<String, dynamic> studentDoc(Store store, Student s) {
     ],
     'att': {'monthCame': m.came, 'monthMissed': m.missed, 'came': all.came, 'missed': all.missed},
     'marks': marks.take(40).toList(),
+    'journal': journal,
+    'notices': noticesFor(store, to: {'all', 'students', ...gids}),
+    'birthDate': s.birthDate,
+    'parentPhone': s.parentPhone,
+    'since': s.createdAt.toIso8601String(),
   };
+}
+
+/// Recent announcements for an audience, pinned first.
+List<Map<String, dynamic>> noticesFor(Store store, {required Set<String> to}) {
+  final since = DateTime.now().subtract(const Duration(days: 60));
+  final l = store.notices.where((n) => to.contains(n.to) && (n.pinned || n.date.isAfter(since))).toList()
+    ..sort((a, b) => a.pinned != b.pinned ? (a.pinned ? -1 : 1) : b.date.compareTo(a.date));
+  return [for (final n in l.take(15)) n.toPortal()];
 }
 
 Map<String, dynamic> teacherDoc(Store store, Teacher t) {
@@ -135,6 +170,12 @@ Map<String, dynamic> teacherDoc(Store store, Teacher t) {
       for (final e in store.attendance.entries)
         if (gids.contains(e.key.split('|').first) && e.key.split('|').last.compareTo(since) >= 0) e.key: e.value,
     },
+    'lessons': {
+      for (final e in store.lessons.entries)
+        if (gids.contains(e.key.split('|').first) && e.key.split('|').last.compareTo(since) >= 0 && !e.value.isEmpty)
+          e.key: e.value.toJson(),
+    },
+    'notices': noticesFor(store, to: {'all', 'teachers', ...gids}),
   };
 }
 
@@ -216,14 +257,24 @@ class PortalPublisher {
       if (j is! Map) continue;
       final gids = store.groups.where((g) => g.teacherId == t.id).map((g) => g.id).toSet();
       j.forEach((key, v) {
-        if (v is! Map || v['m'] is! Map) return;
+        if (v is! Map) return;
         final k = '$key';
         if (!gids.contains(k.split('|').first)) return; // only the teacher's own groups
         final at = (v['at'] as num? ?? 0).toInt();
         final id = '${t.portalCode}|$k';
         if ((_imported[id] ?? -1) >= at) return;
-        final m = (v['m'] as Map).map((a, b) => MapEntry('$a', b == true));
-        store.attendance[k] = {...?store.attendance[k], ...m};
+        if (v['m'] is Map) {
+          final m = (v['m'] as Map).map((a, b) => MapEntry('$a', b == true));
+          store.attendance[k] = {...?store.attendance[k], ...m};
+        }
+        if (v['l'] is Map) {
+          final l = Lesson.fromJson(v['l'] as Map);
+          if (l.isEmpty) {
+            store.lessons.remove(k);
+          } else {
+            store.lessons[k] = l;
+          }
+        }
         _imported[id] = at;
         changed = true;
       });
@@ -254,11 +305,19 @@ class PortalClient {
   Future<Map<String, dynamic>?> student(String code) => _get('s/$code');
   Future<Map<String, dynamic>?> teacher(String code) => _get('t/$code/info');
 
-  /// Sends attendance marks: key "groupId|yyyy-MM-dd" -> {studentId: came}.
-  Future<void> sendMarks(String code, Map<String, Map<String, bool>> marks) async {
-    if (marks.isEmpty) return;
+  /// Sends attendance marks (key "groupId|yyyy-MM-dd" -> {studentId: came}) and lesson notes.
+  Future<void> sendMarks(String code, Map<String, Map<String, bool>> marks, {Map<String, Lesson> lessons = const {}}) async {
+    if (marks.isEmpty && lessons.isEmpty) return;
     final now = DateTime.now().millisecondsSinceEpoch;
-    final body = {for (final e in marks.entries) e.key: {'m': e.value, 'at': now}};
+    final body = {
+      for (final k in {...marks.keys, ...lessons.keys})
+        k: {
+          if (marks[k] != null) 'm': marks[k],
+          // "x" keeps the lesson entry even when everything in it was cleared
+          if (lessons[k] != null) 'l': {'x': 1, ...lessons[k]!.toJson()},
+          'at': now,
+        }
+    };
     final r = await http
         .patch(Uri.parse('$dbUrl/portal/t/$code/marks.json'), body: jsonEncode(body))
         .timeout(const Duration(seconds: 20));
